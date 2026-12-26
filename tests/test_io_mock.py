@@ -302,3 +302,11 @@ def test_bistatic_theta_off_axis_is_unchanged():
 def test_bistatic_rejects_coincident_station_or_zero_axis(pos, axis, match):
     with pytest.raises(ValueError, match=match):
         bistatic_measurements(pos, np.zeros(3), UES_M, GNB_M, axis)
+
+
+@pytest.mark.parametrize(("station", "match"), [(GNB_M, "gNB"), (UES_M[0], "UE")])
+def test_bistatic_rejects_batch_with_only_one_target_at_station(station, match):
+    # Trong một lô nhiều mục tiêu, chỉ cần một mục tiêu trùng trạm là phải báo lỗi.
+    pos = np.array([[300.0, 0.0, 100.0], station, [0.0, 300.0, 80.0]])
+    with pytest.raises(ValueError, match=match):
+        bistatic_measurements(pos, np.zeros((3, 3)), UES_M, GNB_M, np.array([0.0, 1.0, 0.0]))
