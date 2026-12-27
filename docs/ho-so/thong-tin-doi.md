@@ -20,8 +20,8 @@ Dùng chung cho hồ sơ, slide, video và các phần khác, để tên và cá
 
 | Họ và tên | GitHub | Vai trò ghi trong hồ sơ |
 |---|---|---|
-| Văng Khánh Khuyên | `@PasserineVKK` | Đội trưởng, thuật toán |
-| Nguyễn Ngọc Thạch | `@ThachTheStone` | DevOps |
+| Nguyễn Ngọc Thạch | `@ThachTheStone` | Đội trưởng, DevOps |
+| Văng Khánh Khuyên | `@PasserineVKK` | Thuật toán |
 | Phạm Đức Phúc | `@pd-phuc` | Mô phỏng kênh truyền |
 | Ngô Hoàng Thái Dương | `@NgoHoangThaiDuong` | Giao diện |
 | Nguyễn Thị Lan Anh | `@ntla2k6-cloud` | Giao diện, điều phối, hồ sơ |
