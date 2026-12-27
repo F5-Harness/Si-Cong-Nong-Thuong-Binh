@@ -1,8 +1,8 @@
 # Dàn ý thuyết minh ý tưởng
 
-**Trạng thái:** bản đề xuất, chờ cả nhóm chốt trong họp tối 24/12 (#32). Bản đầy đủ theo dõi ở #35.
+**Trạng thái:** đã viết thành bản nháp [WIC-02-Si-Nong-Cong-Thuong-Binh.docx](WIC-02-Si-Nong-Cong-Thuong-Binh.docx) (#35). Góp ý và sửa nội dung ở bản đó; file này giữ lại để xem phân công ban đầu (#32).
 
-Giới hạn: tối đa 5 trang Word/PDF, đủ 7 mục. Chưa rõ trang bìa có tính vào 5 trang không (đã đưa vào câu hỏi gửi BTC, #16); dàn ý này tính cả bìa để an toàn.
+Giới hạn: tối đa 5 trang Word/PDF, **tính cả trang bìa**. Mẫu WIC-02 của BTC có 9 mục: 7 mục dưới đây, thêm mục 8 (minh chứng và đóng góp của đội) và mục 9 (tuyên bố trách nhiệm và quyền), xem #38 và #39.
 
 ## Phân công
 
@@ -24,10 +24,10 @@ Còn dư 0,15 trang. Mục nào viết dài hơn thì phải lấy từ mục kh
 | Hạn | Kết quả |
 |---|---|
 | Tối 24/12 | Chốt dàn ý, phân công, trang bìa |
-| Tối 28/12 | Bản nháp đủ 7 mục |
+| Tối 28/12 | Cả nhóm góp ý xong bản nháp 9 mục |
 | Tối 29/12 | Thay bằng số liệu thật từ thí nghiệm |
-| Tối 30/12 | Bản cuối, xuất PDF |
-| 31/12 | Nộp |
+| 30/12 | Bản cuối, xuất PDF, nộp |
+| 31/12 | Hạn cuối của BTC, chỉ để dự phòng |
 
 ## Quy ước khi viết
 
@@ -95,7 +95,8 @@ Còn dư 0,15 trang. Mục nào viết dài hơn thì phải lấy từ mục kh
 
 ## Cần chốt trong họp tối 24/12
 
+Nơi viết bản đầy đủ: đang dùng repo (PR #92).
+
 - [ ] Đồng ý dàn ý và số trang từng mục
 - [ ] Từng người nhận mục của mình
-- [ ] Viết bản đầy đủ ở đâu: repo (ai cũng đọc được trước hạn nộp) hay Google Drive. Đề xuất: Drive, issue #35 chỉ ghi link
 - [ ] Ai gộp bản cuối và rà lỗi chính tả. Đề xuất: V3
