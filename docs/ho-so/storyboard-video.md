@@ -31,8 +31,8 @@ Tổng thời lượng: **2 phút 40 giây**, 8 cảnh (đề án của BTC, m�
 
 ### Cảnh 3. Bật/tắt SVD
 
-- **Hình:** màn Tín hiệu; để tắt SVD khoảng 5 giây, rồi bấm bật; khoanh mục tiêu vừa lộ ra.
-- **Lời:** "Khó nhất là phản xạ từ nhà cửa mạnh hơn UAV rất nhiều. Khi tắt bộ lọc, mục tiêu bị che. Bật bộ lọc SVD, nền tĩnh giảm xuống và mục tiêu hiện ra."
+- **Hình:** màn Tín hiệu; để tắt SVD khoảng 5 giây, rồi bấm bật; khoanh vệt nền tĩnh ở Doppler 0 trước và sau khi lọc, rồi khoanh mục tiêu.
+- **Lời:** "Phản xạ từ nhà cửa mạnh hơn UAV rất nhiều. Bộ lọc SVD làm nền tĩnh này giảm xuống, để hệ thống tập trung vào vật đang bay."
 
 ### Cảnh 4. Phát hiện và theo dõi
 
@@ -67,21 +67,21 @@ Danh sách này là phạm vi UI tối thiểu cho video. Phần không có ở 
 
 | # | Màn hình | Trạng thái cần có | Cảnh |
 |---|---|---|---|
-| 1 | Tín hiệu | SVD tắt: vệt nền che mục tiêu | 3 |
-| 2 | Tín hiệu | SVD bật: mục tiêu lộ ra, có đánh dấu CFAR | 3 |
+| 1 | Tín hiệu | SVD tắt: thấy rõ vệt nền tĩnh ở Doppler 0 | 3 |
+| 2 | Tín hiệu | SVD bật: vệt nền giảm; mục tiêu có nhãn "Phát hiện 1, 2…" | 3 |
 | 3 | Giám sát | 1 UAV mức Theo dõi, có quỹ đạo | 4 |
 | 4 | Giám sát | Thẻ chi tiết: hướng bay, độ cao, tốc độ, khoảng cách | 4 |
 | 5 | Giám sát | Mức Cảnh báo, có dòng mới trong Diễn biến | 5 |
 | 6 | Giám sát | Mức Khẩn, có banner; vẽ được hành lang cất hạ cánh | 6 |
 | 7 | Giám sát | Bấm Xác nhận, trạng thái đổi | 6 |
-| 8 | Mọi màn | Nhãn "Dữ liệu mô phỏng" và "© OpenStreetMap" | 3–6 |
+| 8 | Tín hiệu, Giám sát | Nhãn "Dữ liệu mô phỏng"; riêng màn Giám sát có thêm "© OpenStreetMap" | 3–6 |
 
 Màn Phát lại không có cảnh riêng; dùng để tua tới đúng thời điểm khi quay cảnh 4–6.
 
-**Phương án dự phòng.** Đề xuất mốc chốt: **tối 28/12**. Tới lúc đó hành lang 3D hoặc màn Tín hiệu chưa chạy thì dùng phương án dưới đây, để còn ngày 29/12 chuẩn bị và 30/12 quay.
+**Phương án dự phòng.** Mốc chốt: **tối 28/12** (V2 đã đồng ý). Tới lúc đó hành lang cất hạ cánh hoặc màn Tín hiệu chưa chạy thì dùng phương án dưới đây, để còn ngày 29/12 chuẩn bị và 30/12 quay.
 
-- Chưa kịp hành lang 3D: cảnh 6 dùng hình động tự làm, ghi chữ "minh họa".
-- Cảnh 3: chuẩn bị ngay hai ảnh Range-Doppler trước và sau SVD xuất từ Python, vì chưa có màn Tín hiệu (PR #62) và việc xuất bản đồ từ pipeline (#71) chưa xếp lịch.
+- Cảnh 6 chỉ cần hành lang dạng đa giác phẳng: app vẽ được khi dữ liệu có vùng này (chờ #84), chưa cần khối 3D. Chưa có dữ liệu thì dùng hình động tự làm, ghi chữ "minh họa".
+- Cảnh 3: chuẩn bị ngay hai ảnh Range-Doppler trước và sau SVD xuất từ Python, vì màn Tín hiệu còn ở PR nháp #89 và việc xuất bản đồ từ pipeline (#71) chưa xếp lịch.
 - Phải quay cảnh 4–6 bằng mock: ghi rõ trên hình là dữ liệu giả và sửa lời cả ba cảnh. Mock chỉ có một lớp vùng: Cảnh báo hiện khi UAV còn ở ngoài, cách vùng không quá 250 m; vào vùng là Khẩn ngay.
 - Số liệu chưa có: bỏ cảnh 7, video còn 2 phút 20 giây, vẫn đủ 2 phút.
 
@@ -96,6 +96,6 @@ Màn Phát lại không có cảnh riêng; dùng để tua tới đúng thời �
 ## Cần chốt
 
 - [ ] Điều kiện 3 mức cảnh báo. Storyboard đang theo đề xuất của Khuyên ở PR #43: Theo dõi (ngoài vùng cấm bay), Cảnh báo (trong vùng cấm bay), Khẩn (trong hoặc sắp vào hành lang)
-- [ ] V2: đồng ý chuẩn bị ảnh Python cho cảnh 3 và mốc chốt phương án dự phòng tối 28/12
-- [ ] V1: kịch bản để quay cảnh 4–6, bắt đầu ngoài ranh giới sân bay rồi đi vào hành lang (#59). S1 chưa dùng được: UAV ở trong ranh giới suốt 60 giây, nên không có mức Theo dõi. Cần kiểm lại giới hạn Doppler (tốc độ dưới khoảng 8 m/s) và tầm đo
+- [x] V2: đồng ý chuẩn bị ảnh Python cho cảnh 3 và mốc chốt phương án dự phòng tối 28/12
+- [ ] V1: kịch bản để quay cảnh 4–6, bắt đầu ngoài ranh giới sân bay rồi đi vào hành lang (#59). S1 mới ở PR #93 đáp ứng được: vào vùng cấm ở 12,5 giây, vào hành lang giả định ở 29,5 giây. Còn chờ #93 merge và kích thước hành lang ở #84
 - [ ] Ai thu giọng, ai dựng video
