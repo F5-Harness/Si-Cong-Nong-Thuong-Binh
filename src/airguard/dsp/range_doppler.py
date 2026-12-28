@@ -31,6 +31,7 @@ from scipy import fft as sp_fft
 from scipy.constants import c
 
 SUPPORTED_WINDOWS = ("hann", "rect")
+SUPPORTED_FFT_DTYPES = ("complex128", "complex64")
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +48,7 @@ class RangeDopplerSpectrum:
             ``prf = 1 / srs_period_s``.
     """
 
-    spectrum: NDArray[np.complex128]
+    spectrum: NDArray[np.complexfloating]
     range_m: NDArray[np.float64]
     doppler_hz: NDArray[np.float64]
 
@@ -169,6 +170,7 @@ def range_doppler_spectrum(
     n_range: int | None = None,
     n_doppler: int | None = None,
     window: str | None = None,
+    fft_dtype: str = "complex128",
 ) -> RangeDopplerSpectrum:
     """Compute the complex 2D Range-Doppler spectrum of ``h[..., k, m]``.
 
@@ -183,6 +185,7 @@ def range_doppler_spectrum(
         n_range: Optional override for ``dsp.range_doppler.range_fft_size`` (>= ``K``).
         n_doppler: Optional override for ``dsp.range_doppler.doppler_fft_size`` (>= ``M``).
         window: Optional override for ``dsp.range_doppler.window`` (``"hann"`` or ``"rect"``).
+        fft_dtype: Complex FFT precision, ``"complex128"`` (default) or ``"complex64"``.
 
     Returns:
         ``RangeDopplerSpectrum`` containing complex spectrum ``(..., n_range, n_doppler)``,
@@ -193,9 +196,14 @@ def range_doppler_spectrum(
             ``cfg["dsp"]["range_doppler"]`` (when not overridden by keyword arguments).
         TypeError: Invalid parameter type.
         ValueError: ``h.ndim < 2``, non-finite entries, FFT size smaller than input
-            dimension, or unsupported window name.
+            dimension, unsupported window name, or unsupported ``fft_dtype``.
     """
-    h_arr = np.asarray(h, dtype=np.complex128)
+    if fft_dtype not in SUPPORTED_FFT_DTYPES:
+        raise ValueError(
+            f"Unsupported fft_dtype: {fft_dtype!r} (expected one of {SUPPORTED_FFT_DTYPES})"
+        )
+    np_complex_dtype = np.complex64 if fft_dtype == "complex64" else np.complex128
+    h_arr = np.asarray(h, dtype=np_complex_dtype)
     if h_arr.ndim < 2:
         raise ValueError(f"h must have at least 2 dimensions (..., K, M), got shape {h_arr.shape}")
     num_tones, num_srs = h_arr.shape[-2], h_arr.shape[-1]
@@ -222,8 +230,9 @@ def range_doppler_spectrum(
 
     # Apply separable 2D window w_k (outer) w_m prior to Fourier transforms to suppress sidelobes.
     # Ref: Sturm & Wiesbeck (2011), doi:10.1109/JPROC.2011.2131110, Sec. IV-B (p. 1248).
-    w_tone = _make_window(win_name, num_tones)
-    w_srs = _make_window(win_name, num_srs)
+    real_dtype = np.float32 if fft_dtype == "complex64" else np.float64
+    w_tone = _make_window(win_name, num_tones).astype(real_dtype, copy=False)
+    w_srs = _make_window(win_name, num_srs).astype(real_dtype, copy=False)
     h_windowed = h_arr * (w_tone[:, np.newaxis] * w_srs[np.newaxis, :])
 
     # 2D complex periodogram: compute slow-time FFT along axis m first (over K rows rather than
