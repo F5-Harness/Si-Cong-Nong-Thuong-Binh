@@ -33,6 +33,7 @@ from airguard.types import Detection
 
 _AOA_GRID_POINTS = 361
 _SIN_GRID = np.linspace(-1.0, 1.0, _AOA_GRID_POINTS, dtype=np.float64)
+_MAX_NOISELESS_SNR_DB = 120.0
 
 
 def _require_detect_cfg(cfg: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -229,9 +230,10 @@ def detect(
             continue
 
         work = pmap if max_peaks == 1 else pmap.copy()
-        active_sum = float(np.sum(work))
-        active_cells = n_r * n_d
-        for _ in range(max_peaks):
+        active_mask = None if max_peaks == 1 else np.ones((n_r, n_d), dtype=bool)
+        ue_dets: list[Detection] = []
+
+        for peak_idx in range(max_peaks):
             flat_idx = int(np.argmax(work))
             r_idx, d_idx = divmod(flat_idx, n_d)
             peak_power = float(work[r_idx, d_idx])
@@ -241,17 +243,38 @@ def detect(
             r_lo = max(0, r_idx - guard_r)
             r_hi = min(n_r, r_idx + guard_r + 1)
             d_unique = np.unique(np.arange(d_idx - guard_d, d_idx + guard_d + 1) % n_d)
-            guard_slice = work[r_lo:r_hi, :][:, d_unique]
-            guard_sum = float(np.sum(guard_slice))
-            guard_nonzero_cells = int(np.count_nonzero(guard_slice))
-            bg_cells = active_cells - guard_nonzero_cells
-            if bg_cells <= 0:
-                noise_floor = active_sum / active_cells
+
+            if active_mask is None:
+                bg_cells = n_r * n_d - (r_hi - r_lo) * d_unique.size
+                if bg_cells <= 0:
+                    raise ValueError(
+                        "Guard window covers entire Range-Doppler map; "
+                        "reduce guard_range_bins or guard_doppler_bins"
+                    )
+                # Sum non-guard regions directly to avoid catastrophic (total - guard) cancellation
+                bg_sum = float(np.sum(pmap[:r_lo, :])) + float(np.sum(pmap[r_hi:, :]))
+                if d_unique.size < n_d:
+                    d_out = np.ones(n_d, dtype=bool)
+                    d_out[d_unique] = False
+                    bg_sum += float(np.sum(pmap[r_lo:r_hi, d_out]))
+                noise_floor = bg_sum / bg_cells
             else:
-                noise_floor = max(0.0, (active_sum - guard_sum) / bg_cells)
+                bg_mask = active_mask.copy()
+                bg_mask[r_lo:r_hi, d_unique] = False
+                bg_cells = int(np.count_nonzero(bg_mask))
+                if bg_cells <= 0:
+                    if peak_idx == 0:
+                        raise ValueError(
+                            "Guard window covers entire Range-Doppler map; "
+                            "reduce guard_range_bins or guard_doppler_bins"
+                        )
+                    break
+                noise_floor = float(np.sum(pmap[bg_mask])) / bg_cells
+
             if noise_floor <= 0.0:
-                break
-            snr_db = 10.0 * math.log10(peak_power / noise_floor)
+                snr_db = _MAX_NOISELESS_SNR_DB
+            else:
+                snr_db = min(_MAX_NOISELESS_SNR_DB, 10.0 * math.log10(peak_power / noise_floor))
             if snr_db < min_snr_db:
                 break
 
@@ -279,7 +302,7 @@ def detect(
             rdot_bi_mps = -f_d_hz * wavelength_m
             theta_rad = estimate_aoa(spec[u, :, r_idx, d_idx], spacing)
 
-            detections.append(
+            ue_dets.append(
                 Detection(
                     cpi=cpi_idx,
                     ue_id=u,
@@ -290,11 +313,13 @@ def detect(
                 )
             )
 
-            if max_peaks > 1:
+            if active_mask is not None:
                 work[r_lo:r_hi, d_unique] = 0.0
-                active_sum = max(0.0, active_sum - guard_sum)
-                active_cells -= guard_nonzero_cells
-                if active_cells <= 0:
+                active_mask[r_lo:r_hi, d_unique] = False
+                if not np.any(active_mask):
                     break
+
+        ue_dets.sort(key=lambda det: det.power_db, reverse=True)
+        detections.extend(ue_dets)
 
     return detections

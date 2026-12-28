@@ -96,7 +96,7 @@ def _synth_channel(
 # --- suppress_clutter ---------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("shape", [(2, 4, 64, 16), (2, 16, 64)])
+@pytest.mark.parametrize("shape", [(2, 4, 64, 16), (2, 16, 16), (2, 16, 64)])
 @pytest.mark.parametrize("rank", [1, 2, 3])
 def test_suppress_clutter_gram_svd_matches_full_svd(shape, rank):
     rng = np.random.default_rng(7)
@@ -274,6 +274,78 @@ def test_detect_resolves_two_peaks_when_max_peaks_is_two():
     assert abs(ranges_ue0[1] - 1500.0) < 3.0
 
 
+def test_detect_handles_noiseless_exact_bin_echo_without_cancellation():
+    """Exact-bin noiseless echo (rect window + mean clutter + complex128) must not drop."""
+    cfg = _make_detect_cfg(
+        num_tones=64,
+        srs_per_cpi=32,
+        range_fft_size=64,
+        doppler_fft_size=32,
+        clutter_method="mean",
+        fft_dtype="complex128",
+    )
+    cfg["dsp"]["range_doppler"]["window"] = "rect"
+    dr = c / (64 * 60.0e3)
+    df = 1.0 / (32 * 2.5e-3)
+    lam = c / 3.75e9
+    # Exact FFT bins (range bin 10, Doppler bin +5) -> zero spectral leakage outside peak bin
+    e = _synth_channel(
+        64,
+        32,
+        4,
+        range_m=10.0 * dr,
+        rdot_bi_mps=-5.0 * df * lam,
+        theta_rad=0.25,
+        amplitude=1.0,
+    )
+    h = np.stack([e, e], axis=0)
+
+    dets = detect(h, cfg, cpi=0)
+
+    assert len(dets) == 2
+    for d in dets:
+        assert d.power_db >= 100.0
+        np.testing.assert_allclose(d.r_bi, 10.0 * dr, atol=0.05)
+        np.testing.assert_allclose(d.rdot_bi, -5.0 * df * lam, atol=1e-3)
+        np.testing.assert_allclose(d.theta, 0.25, atol=1e-5)
+
+
+def test_detect_multi_peak_sorted_by_descending_power_db():
+    """Per-UE detections must be ordered by descending power_db even under rect+mean."""
+    cfg = _make_detect_cfg(
+        num_tones=64,
+        srs_per_cpi=32,
+        range_fft_size=64,
+        doppler_fft_size=32,
+        clutter_method="mean",
+        fft_dtype="complex128",
+        max_peaks_per_ue=2,
+    )
+    cfg["dsp"]["range_doppler"]["window"] = "rect"
+    cfg["dsp"]["detect"]["guard_range_bins"] = 2
+    cfg["dsp"]["detect"]["guard_doppler_bins"] = 2
+    rng = np.random.default_rng(7)
+    e1 = _synth_channel(64, 32, 4, range_m=600.0, rdot_bi_mps=-8.0, theta_rad=0.2, amplitude=2.0)
+    e2 = _synth_channel(64, 32, 4, range_m=1800.0, rdot_bi_mps=6.0, theta_rad=-0.2, amplitude=1.5)
+    noise = 0.05 * (rng.standard_normal((4, 64, 32)) + 1j * rng.standard_normal((4, 64, 32)))
+    h = np.stack([e1 + e2 + noise, e1 + noise], axis=0)
+
+    dets = detect(h, cfg, cpi=0)
+
+    ue0 = [d for d in dets if d.ue_id == 0]
+    assert len(ue0) == 2
+    assert ue0[0].power_db >= ue0[1].power_db
+
+
+def test_detect_raises_when_guard_box_covers_entire_map():
+    cfg = _make_detect_cfg(num_tones=16, srs_per_cpi=8, range_fft_size=16, doppler_fft_size=8)
+    cfg["dsp"]["detect"]["guard_range_bins"] = 20
+    cfg["dsp"]["detect"]["guard_doppler_bins"] = 20
+    h = np.ones((2, 4, 16, 8), dtype=np.complex128)
+    with pytest.raises(ValueError, match="Guard window covers entire"):
+        detect(h, cfg, cpi=0)
+
+
 @pytest.mark.parametrize(
     ("mutator", "exc", "match"),
     [
@@ -290,6 +362,9 @@ def test_detect_resolves_two_peaks_when_max_peaks_is_two():
         (lambda c: c["dsp"]["detect"].pop("guard_doppler_bins"), KeyError, "guard_doppler_bins"),
         (lambda c: c["dsp"]["detect"].pop("max_peaks_per_ue"), KeyError, "max_peaks_per_ue"),
         (lambda c: c["dsp"]["detect"].__setitem__("fft_dtype", "float32"), ValueError, "fft_dtype"),
+        (lambda c: c["dsp"]["detect"].__setitem__("fft_dtype", 123), TypeError, "fft_dtype"),
+        (lambda c: c["dsp"]["detect"].__setitem__("clutter_rank", True), TypeError, "clutter_rank"),
+        (lambda c: c["dsp"]["detect"].__setitem__("min_snr_db", True), TypeError, "min_snr_db"),
         (
             lambda c: c["dsp"]["detect"].__setitem__("max_peaks_per_ue", 0),
             ValueError,
@@ -313,6 +388,8 @@ def test_detect_rejects_wrong_h_shape_and_bad_cpi():
         detect(np.ones((1, 4, 16, 8), dtype=np.complex128), cfg, cpi=0)
     with pytest.raises(ValueError, match="cpi"):
         detect(np.ones((2, 4, 16, 8), dtype=np.complex128), cfg, cpi=-1)
+    with pytest.raises(TypeError, match="cpi"):
+        detect(np.ones((2, 4, 16, 8), dtype=np.complex128), cfg, cpi=True)
 
 
 # --- Integration on real S1 channel (including complex64 vs complex128 parity #73) --------

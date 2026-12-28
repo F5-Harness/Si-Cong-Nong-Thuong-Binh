@@ -198,6 +198,8 @@ def range_doppler_spectrum(
         ValueError: ``h.ndim < 2``, non-finite entries, FFT size smaller than input
             dimension, unsupported window name, or unsupported ``fft_dtype``.
     """
+    if not isinstance(fft_dtype, str):
+        raise TypeError(f"fft_dtype must be a string, got {type(fft_dtype).__name__} {fft_dtype!r}")
     if fft_dtype not in SUPPORTED_FFT_DTYPES:
         raise ValueError(
             f"Unsupported fft_dtype: {fft_dtype!r} (expected one of {SUPPORTED_FFT_DTYPES})"
