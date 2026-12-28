@@ -12,7 +12,12 @@ import pytest
 from airguard.channel.trajectory import scenario_trajectory
 from airguard.io.config import cpi_duration_s, load_scenario
 from airguard.tracker import localize_3d, measurement_model, track
-from airguard.tracker.ekf import _load_geometry, _load_tracker_params
+from airguard.tracker.ekf import (
+    _ekf_update,
+    _load_geometry,
+    _load_tracker_params,
+    _transition_matrices,
+)
 from airguard.types import Detection, Track
 
 
@@ -134,6 +139,68 @@ class TestLocalize3D:
         np.testing.assert_allclose(p_hat, p_true, atol=1e-2)
         np.testing.assert_allclose(v_hat[:2], v_true[:2], atol=1e-2)
         assert v_hat[2] == 0.0
+
+    @pytest.mark.parametrize("power_db", [4000.0, -4000.0])
+    def test_extreme_power_db_does_not_overflow_or_produce_nan(self, power_db: float) -> None:
+        cfg = load_scenario("S1")
+        gnb_m, ues_m, e_axis, r_max_m = _load_geometry(cfg)
+        params = _load_tracker_params(cfg)
+        p_true = np.array([450.0, 320.0, 120.0], dtype=np.float64)
+        v_true = np.array([-3.0, -6.0, 0.0], dtype=np.float64)
+        h_vec, _ = measurement_model(np.concatenate([p_true, v_true]), ues_m, gnb_m, e_axis, [0, 1])
+        dets = {
+            u: Detection(
+                cpi=0,
+                ue_id=u,
+                r_bi=float(h_vec[3 * u]),
+                rdot_bi=float(h_vec[3 * u + 1]),
+                theta=float(h_vec[3 * u + 2]),
+                power_db=power_db,
+            )
+            for u in (0, 1)
+        }
+        p_hat, v_hat = localize_3d(
+            dets,
+            ues_m,
+            gnb_m,
+            e_axis,
+            sigma_r_bi_m=params.sigma_r_bi_m,
+            sigma_theta_rad=params.sigma_theta_rad,
+            r_max_m=r_max_m,
+            max_altitude_m=params.max_altitude_m,
+        )
+        np.testing.assert_allclose(p_hat, p_true, atol=1e-2)
+        assert np.all(np.isfinite(v_hat))
+
+    def test_low_altitude_below_gnb_avoids_upper_mirror_trap(self) -> None:
+        cfg = load_scenario("S1")
+        gnb_m, ues_m, e_axis, r_max_m = _load_geometry(cfg)
+        params = _load_tracker_params(cfg)
+        p_true = np.array([450.0, 320.0, 10.0], dtype=np.float64)
+        v_true = np.array([-3.0, -4.0, 0.0], dtype=np.float64)
+        h_vec, _ = measurement_model(np.concatenate([p_true, v_true]), ues_m, gnb_m, e_axis, [0, 1])
+        dets = {
+            u: Detection(
+                cpi=0,
+                ue_id=u,
+                r_bi=float(h_vec[3 * u]),
+                rdot_bi=float(h_vec[3 * u + 1]),
+                theta=float(h_vec[3 * u + 2]),
+                power_db=30.0,
+            )
+            for u in (0, 1)
+        }
+        p_hat, _ = localize_3d(
+            dets,
+            ues_m,
+            gnb_m,
+            e_axis,
+            sigma_r_bi_m=params.sigma_r_bi_m,
+            sigma_theta_rad=params.sigma_theta_rad,
+            r_max_m=r_max_m,
+            max_altitude_m=params.max_altitude_m,
+        )
+        np.testing.assert_allclose(p_hat, p_true, atol=1e-2)
 
     def test_requires_at_least_two_ues(self) -> None:
         cfg = load_scenario("S1")
@@ -336,6 +403,69 @@ class TestTrackLifecycleAndRobustness:
             (1, 3),
             (1, 4),
         ]
+
+    def test_ekf_covariance_stays_symmetric_positive_definite(self) -> None:
+        """EKF covariance P must remain symmetric positive-definite across 2-UE and 1-UE updates."""
+        cfg = load_scenario("S1")
+        cpi_s = cpi_duration_s(cfg)
+        gnb_m, ues_m, e_axis, _ = _load_geometry(cfg)
+        params = _load_tracker_params(cfg)
+        f_step, q_step = _transition_matrices(
+            cpi_s, params.process_accel_xy_mps2, params.process_accel_z_mps2
+        )
+        x = np.array([450.0, 320.0, 120.0, -3.0, -5.0, 0.0], dtype=np.float64)
+        p_cov = np.diag([params.init_pos_std_m**2] * 3 + [params.init_vel_std_mps**2] * 3)
+        rng = np.random.default_rng(7)
+
+        for step in range(25):
+            x_pred = f_step @ x
+            p_pred = f_step @ p_cov @ f_step.T + q_step
+            ue_ids = [0, 1] if step % 3 != 0 else [step % 2]
+            h_pred, h_jac = measurement_model(x_pred, ues_m, gnb_m, e_axis, ue_ids)
+            r_diag = np.tile(
+                [params.sigma_r_bi_m**2, params.sigma_rdot_bi_mps**2, params.sigma_theta_rad**2],
+                len(ue_ids),
+            )
+            z_vec = h_pred + rng.normal(0.0, np.sqrt(r_diag))
+            x, p_cov, _ = _ekf_update(
+                x_pred,
+                p_pred,
+                z_vec,
+                h_pred,
+                h_jac,
+                np.diag(r_diag),
+                max_altitude_m=params.max_altitude_m,
+            )
+            np.testing.assert_allclose(p_cov, p_cov.T, atol=1e-12)
+            eigvals = np.linalg.eigvalsh(p_cov)
+            assert float(eigvals.min()) > 0.0
+
+    def test_altitude_stays_non_negative_under_long_range_doppler_bias(self) -> None:
+        """Constrained EKF state projection prevents underground mirror flip at 1.8 km range."""
+        cfg = load_scenario("S1")
+        cpi_s = cpi_duration_s(cfg)
+        gnb_m, ues_m, e_axis, _ = _load_geometry(cfg)
+        p0 = np.array([1250.0, 1250.0, 100.0])
+        v0 = np.array([-7.0, 0.0, 0.0])
+        dets = []
+        for cpi in range(100):
+            state = np.concatenate([p0 + (cpi + 0.5) * cpi_s * v0, v0])
+            h_vec, _ = measurement_model(state, ues_m, gnb_m, e_axis, [0, 1])
+            for u in (0, 1):
+                dets.append(
+                    Detection(
+                        cpi=cpi,
+                        ue_id=u,
+                        r_bi=float(h_vec[3 * u]),
+                        rdot_bi=float(h_vec[3 * u + 1]) - 0.14,  # simulates #94 wideband bias
+                        theta=float(h_vec[3 * u + 2]),
+                        power_db=30.0,
+                    )
+                )
+        tracks = track(dets, cfg)
+        assert len(tracks) == 100
+        assert min(tr.z for tr in tracks) >= 0.0
+        assert max(tr.z for tr in tracks) <= cfg["tracker"]["max_altitude_m"]
 
     def test_mahalanobis_gate_single_ue_outlier_drops_without_fabricating(self) -> None:
         cfg = load_scenario("S1")

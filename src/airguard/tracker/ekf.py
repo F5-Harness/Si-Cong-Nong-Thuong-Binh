@@ -29,7 +29,7 @@ from scipy.optimize import least_squares
 from airguard.io.config import cpi_duration_s
 from airguard.types import Detection, Track
 
-_INIT_ALTITUDES_M = (60.0, 160.0)
+_INIT_ALTITUDES_M = (10.0, 60.0, 160.0)
 _VEL_RIDGE_LAMBDA = 1e-4
 
 
@@ -183,19 +183,23 @@ def localize_3d(
     """Estimate initial 3D position ``p`` (m) and velocity ``v`` (m/s) from >= 2 UE detections.
 
     Solves bounded nonlinear least squares (Trust-Region Reflective Gauss-Newton) in the
-    physical half-space ``x > 0, 0 <= z <= max_altitude_m`` (``docs/math/channel.md``
-    Sec. 7.1 item 4), then solves regularized linear least squares for horizontal velocity
+    physical half-space ``x >= gnb_m[0] + 1.0, 0 <= z <= max_altitude_m`` (aligned with
+    ``docs/math/channel.md`` Sec. 7.1 item 4, which assumes the UAV stays in ``x > 0``
+    east of the gNB), then solves regularized linear least squares for horizontal velocity
     from bistatic range rates ``rdot_bi``.
     """
     ue_ids = sorted(dets_by_ue)
     if len(ue_ids) < 2:
         raise ValueError(f"3D localization requires at least 2 UEs, got {len(ue_ids)}")
+    if r_max_m <= 1.0:
+        raise ValueError(f"r_max_m must be > 1.0 m, got {r_max_m!r}")
 
     r_obs = np.array([dets_by_ue[u].r_bi for u in ue_ids], dtype=np.float64)
     rdot_obs = np.array([dets_by_ue[u].rdot_bi for u in ue_ids], dtype=np.float64)
     theta_obs = np.array([dets_by_ue[u].theta for u in ue_ids], dtype=np.float64)
-    # Power-weighted mean theta for initial guess
-    weights = np.array([10.0 ** (dets_by_ue[u].power_db / 10.0) for u in ue_ids], dtype=np.float64)
+    # Power-weighted mean theta for initial guess (shifted by max dB to prevent overflow/underflow)
+    power_db = np.array([dets_by_ue[u].power_db for u in ue_ids], dtype=np.float64)
+    weights = 10.0 ** np.clip((power_db - float(np.max(power_db))) / 10.0, -300.0, 0.0)
     sin_guess = float(np.clip(np.sum(weights * np.sin(theta_obs)) / np.sum(weights), -0.98, 0.98))
     cos_guess = math.sqrt(max(1.0 - sin_guess * sin_guess, 0.04))
 
@@ -233,8 +237,8 @@ def localize_3d(
         jac[n_u:] = dtheta_dp * inv_st
         return jac
 
-    lower = np.array([1.0, -r_max_m, 0.0], dtype=np.float64)
-    upper = np.array([r_max_m, r_max_m, max_altitude_m], dtype=np.float64)
+    lower = np.array([gnb_m[0] + 1.0, gnb_m[1] - r_max_m, 0.0], dtype=np.float64)
+    upper = np.array([gnb_m[0] + r_max_m, gnb_m[1] + r_max_m, max_altitude_m], dtype=np.float64)
 
     # Unit vector perpendicular to e_axis in the horizontal plane with positive x component
     ref_x = np.array([1.0, 0.0, 0.0], dtype=np.float64)
@@ -303,11 +307,51 @@ def _transition_matrices(
     return f_mat, q_mat
 
 
+def _ekf_update(
+    x_pred: NDArray[np.float64],
+    p_pred: NDArray[np.float64],
+    z_vec: NDArray[np.float64],
+    h_pred: NDArray[np.float64],
+    h_jac: NDArray[np.float64],
+    r_mat: NDArray[np.float64],
+    *,
+    max_altitude_m: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64], float]:
+    """Single Joseph-form EKF measurement update with physical altitude state projection."""
+    innov = z_vec - h_pred
+    s_mat = h_jac @ p_pred @ h_jac.T + r_mat
+    d2 = float(innov @ np.linalg.solve(s_mat, innov))
+
+    k_gain = np.linalg.solve(s_mat, h_jac @ p_pred).T
+    x_upd = x_pred + k_gain @ innov
+    ikh = np.eye(6, dtype=np.float64) - k_gain @ h_jac
+    p_upd = ikh @ p_pred @ ikh.T + k_gain @ r_mat @ k_gain.T
+    p_upd = 0.5 * (p_upd + p_upd.T)
+
+    # Constrained state projection onto physical airspace z in [0, max_altitude_m]
+    # prevents underground mirror flip at long range (Simon 2010, IET CTA Sec. 3.2).
+    if x_upd[2] < 0.0:
+        x_upd[2] = 0.0
+        if x_upd[5] < 0.0:
+            x_upd[5] = 0.0
+    elif x_upd[2] > max_altitude_m:
+        x_upd[2] = max_altitude_m
+        if x_upd[5] > 0.0:
+            x_upd[5] = 0.0
+
+    return x_upd, p_upd, d2
+
+
 def _make_track_at_cpi_end(
-    track_id: int, cpi: int, x_mid: NDArray[np.float64], half_cpi_s: float
+    track_id: int,
+    cpi: int,
+    x_mid: NDArray[np.float64],
+    half_cpi_s: float,
+    max_altitude_m: float,
 ) -> Track:
     """Propagate mid-CPI state ``x_mid`` forward by ``+0.5 * cpi_s`` to end-CPI."""
     p_end = x_mid[:3] + half_cpi_s * x_mid[3:]
+    p_end[2] = float(np.clip(p_end[2], 0.0, max_altitude_m))
     v_end = x_mid[3:]
     return Track(
         track_id=track_id,
@@ -362,7 +406,6 @@ def track(detections: Sequence[Detection], cfg: Mapping[str, Any]) -> list[Track
     f_step, q_step = _transition_matrices(
         cpi_s, params.process_accel_xy_mps2, params.process_accel_z_mps2
     )
-    eye6 = np.eye(6, dtype=np.float64)
     p_init_diag = np.array(
         [
             params.init_pos_std_m**2,
@@ -397,7 +440,9 @@ def track(detections: Sequence[Detection], cfg: Mapping[str, Any]) -> list[Track
         p_cov = np.diag(p_init_diag)
         active_id = next_track_id
         next_track_id += 1
-        tracks.append(_make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s))
+        tracks.append(
+            _make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s, params.max_altitude_m)
+        )
 
     for cpi_idx in range(min_cpi, max_cpi + 1):
         ue_map = by_cpi.get(cpi_idx)
@@ -443,9 +488,15 @@ def track(detections: Sequence[Detection], cfg: Mapping[str, Any]) -> list[Track
                 start_new_track(cpi_idx, ue_map)
             continue
 
-        innov = z_vec - h_pred
-        s_mat = h_jac @ p_pred @ h_jac.T + r_mat
-        d2 = float(innov @ np.linalg.solve(s_mat, innov))
+        x_upd, p_upd, d2 = _ekf_update(
+            x_pred,
+            p_pred,
+            z_vec,
+            h_pred,
+            h_jac,
+            r_mat,
+            max_altitude_m=params.max_altitude_m,
+        )
 
         if not math.isfinite(d2) or d2 > params.gate_mahalanobis:
             # Innovation failed gate: terminate old track; re-init with new track_id if >= 2 UEs
@@ -456,13 +507,6 @@ def track(detections: Sequence[Detection], cfg: Mapping[str, Any]) -> list[Track
                 start_new_track(cpi_idx, ue_map)
             continue
 
-        # Joseph-form EKF update guarantees symmetric positive-definite covariance
-        k_gain = np.linalg.solve(s_mat, h_jac @ p_pred).T
-        x_upd = x_pred + k_gain @ innov
-        ikh = eye6 - k_gain @ h_jac
-        p_upd = ikh @ p_pred @ ikh.T + k_gain @ r_mat @ k_gain.T
-        p_upd = 0.5 * (p_upd + p_upd.T)
-
         if not np.all(np.isfinite(x_upd)) or not np.all(np.isfinite(p_upd)):
             active_id = None
             x_mid = None
@@ -471,6 +515,8 @@ def track(detections: Sequence[Detection], cfg: Mapping[str, Any]) -> list[Track
 
         x_mid = x_upd
         p_cov = p_upd
-        tracks.append(_make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s))
+        tracks.append(
+            _make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s, params.max_altitude_m)
+        )
 
     return tracks

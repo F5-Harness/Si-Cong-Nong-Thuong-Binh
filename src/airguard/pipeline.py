@@ -1,7 +1,7 @@
 """Nối 4 bước: ``simulate`` → ``detect`` → ``track`` → ``assess``.
 
-``simulate`` và ``detect`` đã nối với mô-đun thật (``airguard.channel.simulate``,
-``airguard.dsp.detect``); ``track`` và ``assess`` hiện dùng tạm ``airguard.stubs``.
+``simulate``, ``detect`` và ``track`` đã nối với mô-đun thật; ``assess`` hiện dùng
+tạm ``airguard.stubs``.
 """
 
 from __future__ import annotations
