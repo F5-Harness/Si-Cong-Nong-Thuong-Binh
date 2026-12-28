@@ -36,7 +36,7 @@ Mỗi lần chạy là một thư mục chứa các tệp JSON (UTF-8, không c�
 | `carrier_hz`, `srs_period_s` | float | Tần số sóng mang (Hz), chu kỳ SRS (s) |
 | `origin` | `{lat_deg, lon_deg}` | Lat/lon WGS84 của gốc ENU |
 | `gnb_m`, `ues_m`, `antenna_axis` | `[x, y, z]`, list `[x, y, z]`, `[x, y, z]` | Vị trí gNB, các UE (m), trục dãy anten |
-| `zones` | list `{id, name, polygon_m, kind?}` | Vùng cấm, ít nhất một vùng; `polygon_m` là đa giác khép kín `[[x, y], ...]` (m, ENU). `kind` tùy chọn: `no_fly` (vùng cấm bay) hoặc `corridor` (hành lang cất hạ cánh, khối 3D); không có `kind` là vùng một lớp như mock. Tham số 3D của hành lang (trần, mặt dốc) do geofence thêm vào hợp đồng khi làm logic cảnh báo 3D |
+| `zones` | list `{id, name, polygon_m, kind?, ...}` | Vùng cấm, ít nhất một vùng; `polygon_m` là đa giác khép kín `[[x, y], ...]` (m, ENU). `kind` tùy chọn: `no_fly` (vùng cấm bay) hoặc `corridor` (hành lang cất hạ cánh, khối 3D); không có `kind` là vùng một lớp như mock. Với `kind: "corridor"` (#84), object có thêm các khóa 3D tùy chọn để giao diện dựng khối nghiêng: `runway_endpoints_m` (`[[x0, y0], [x1, y1]]`, hai đầu đường băng ENU, m), `half_width_m` (nửa chiều rộng ngang mỗi bên tim đường băng, m), `extension_m` (đoạn kéo dài ngoài mỗi ngưỡng đường băng, m), `slope_deg` (góc dốc tiếp cận, độ; giá trị chuẩn trong `config/base.yaml` là `3.0`), `safety_margin_m` (trần cơ sở trên đường băng / biên an toàn dọc, m). Trần 3D tại khoảng cách dọc ngoài ngưỡng `d_end = max(0, -s, s - L)` là `z_ceil = safety_margin_m + d_end * tan(slope_deg)` |
 | `alert_levels` | list str | Các mức cảnh báo theo thứ tự tăng dần |
 | `warn_distance_m` | float | Với vùng một lớp: ngoài vùng và cách vùng ≤ mức này thì `canh_bao` |
 | `files` | `{tên: tệp}` | Các tệp bảng của lần chạy |
@@ -139,4 +139,4 @@ Vùng cấm và gốc lat/lon trong mock là **tạm**, chờ #11 và #28. Khôn
 | `schema_version` | Thay đổi |
 |---|---|
 | 1 | Bản đầu (#17) |
-| 2 | #60: `Alert` thêm `cpi`, `zone_id`, `distance_m`; quy ước vòng đời track; detection, track, alert chỉ có khi mục tiêu được phát hiện. Đọc v1 thì ghép alert với track bằng `t`; v2 ghép bằng `(cpi, track_id)`. #61: `level` không ràng buộc theo `distance_m` (vùng hai lớp); `meta.zones[].kind` tùy chọn |
+| 2 | #60: `Alert` thêm `cpi`, `zone_id`, `distance_m`; quy ước vòng đời track; detection, track, alert chỉ có khi mục tiêu được phát hiện. Đọc v1 thì ghép alert với track bằng `t`; v2 ghép bằng `(cpi, track_id)`. #61: `level` không ràng buộc theo `distance_m` (vùng hai lớp); `meta.zones[].kind` tùy chọn. #84: thêm khóa 3D tùy chọn (`runway_endpoints_m`, `half_width_m`, `extension_m`, `slope_deg`, `safety_margin_m`) cho `meta.zones[]` khi `kind == "corridor"` |

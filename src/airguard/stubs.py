@@ -16,14 +16,12 @@ Chữ ký mà hàm thật phải giữ:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from airguard.io.config import cpi_duration_s
-from airguard.types import Alert, Detection, Track
+from airguard.types import Detection
 
 
 def simulate(
@@ -57,31 +55,3 @@ def detect(h: NDArray[np.complexfloating], cfg: dict[str, Any], cpi: int) -> lis
         Detection(cpi=cpi, ue_id=u, r_bi=0.0, rdot_bi=0.0, theta=0.0, power_db=float(p))
         for u, p in enumerate(power_db)
     ]
-
-
-STUB_ZONE_ID = "STUB"
-"""Mã của vùng cấm giả mà ``assess`` dùng: một điểm ở gốc ENU, không phải vùng thật."""
-
-
-def assess(tracks: Sequence[Track], cfg: dict[str, Any]) -> list[Alert]:
-    """Đánh giá giả: mỗi trạng thái track cho một ``Alert`` so với vùng giả ``STUB_ZONE_ID``.
-
-    Vùng giả là điểm gốc ENU: ``distance_m`` là khoảng cách ngang (m) từ track tới gốc;
-    track ở đúng gốc thì ``"khan"``, còn lại ``"theo_doi"``. ``Alert.t`` là cuối CPI (s):
-    ``(cpi + 1) * cpi_duration_s(cfg)``.
-    """
-    cpi_s = cpi_duration_s(cfg)
-    alerts = []
-    for tr in tracks:
-        distance_m = float(np.hypot(tr.x, tr.y))
-        alerts.append(
-            Alert(
-                cpi=tr.cpi,
-                t=(tr.cpi + 1) * cpi_s,
-                track_id=tr.track_id,
-                level="khan" if distance_m == 0 else "theo_doi",
-                zone_id=STUB_ZONE_ID,
-                distance_m=distance_m,
-            )
-        )
-    return alerts

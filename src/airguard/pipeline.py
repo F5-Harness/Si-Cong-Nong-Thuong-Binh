@@ -1,7 +1,7 @@
 """Nối 4 bước: ``simulate`` → ``detect`` → ``track`` → ``assess``.
 
-``simulate``, ``detect`` và ``track`` đã nối với mô-đun thật; ``assess`` hiện dùng
-tạm ``airguard.stubs``.
+Cả 4 bước đã nối với mô-đun thật: ``airguard.channel.simulate``, ``airguard.dsp.detect``,
+``airguard.tracker.ekf``, và ``airguard.geofence.assess``.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ import numpy as np
 
 from airguard.channel.simulate import simulate
 from airguard.dsp.detect import detect
+from airguard.geofence.assess import assess
 from airguard.io.config import cpi_duration_s, num_cpis
-from airguard.stubs import assess
 from airguard.tracker.ekf import track
 from airguard.types import Alert, Detection, Track
 
