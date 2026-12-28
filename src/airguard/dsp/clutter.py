@@ -18,6 +18,8 @@ import operator
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy.linalg import eigh as sp_eigh
+from scipy.linalg.blas import zherk
 
 SUPPORTED_CLUTTER_METHODS = ("gram_svd", "mean")
 
@@ -87,14 +89,35 @@ def suppress_clutter(
         return h_arr.copy()
 
     # Project out top-r singular subspace using the smaller Gram matrix (M x M when M <= K,
-    # K x K when K < M). Ref: Gurung et al. (2026), arXiv:2608.05826, Sec. V-B.
-    if num_srs <= num_tones:
-        gram = np.conj(np.swapaxes(h_arr, -1, -2)) @ h_arr  # (..., M, M)
-        _, vecs = np.linalg.eigh(gram)  # ascending eigenvalues
-        v_r = vecs[..., -r:]  # (..., M, r)
-        return h_arr - (h_arr @ v_r) @ np.conj(np.swapaxes(v_r, -1, -2))
+    # K x K when K < M) via Hermitian rank-k update (BLAS zherk) and partial eigendecomposition.
+    # Ref: Gurung et al. (2026), arXiv:2608.05826, Sec. V-B.
+    orig_shape = h_arr.shape
+    h_batch = np.ascontiguousarray(h_arr.reshape(-1, num_tones, num_srs), dtype=np.complex128)
+    out = np.empty_like(h_batch)
 
-    gram = h_arr @ np.conj(np.swapaxes(h_arr, -1, -2))  # (..., K, K)
-    _, vecs = np.linalg.eigh(gram)
-    u_r = vecs[..., -r:]  # (..., K, r)
-    return h_arr - u_r @ (np.conj(np.swapaxes(u_r, -1, -2)) @ h_arr)
+    if num_srs <= num_tones:
+        for i in range(h_batch.shape[0]):
+            a = h_batch[i]
+            # a.T is (M, K) Fortran-contiguous; zherk gives a.T @ a.T^H = (a^H @ a)^T
+            gram = zherk(1.0, a.T, trans=0, lower=0)
+            np.conj(gram, out=gram)
+            _, v_r = sp_eigh(
+                gram,
+                lower=False,
+                subset_by_index=[num_srs - r, num_srs - 1],
+                check_finite=False,
+            )
+            out[i] = a - (a @ v_r) @ np.conj(v_r.T)
+    else:
+        for i in range(h_batch.shape[0]):
+            a = h_batch[i]
+            gram = zherk(1.0, a, trans=0, lower=0)
+            _, u_r = sp_eigh(
+                gram,
+                lower=False,
+                subset_by_index=[num_tones - r, num_tones - 1],
+                check_finite=False,
+            )
+            out[i] = a - u_r @ (np.conj(u_r.T) @ a)
+
+    return out.reshape(orig_shape)

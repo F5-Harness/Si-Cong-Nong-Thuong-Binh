@@ -212,8 +212,9 @@ def detect(
     # 2. 2D Range-Doppler complex spectrum and non-coherent antenna power sum
     rd_spec = range_doppler_spectrum(h_clean, cfg, fft_dtype=fft_dtype)
     spec = rd_spec.spectrum  # (U, N, N_r, N_d)
-    power_per_ant = spec.real.astype(np.float64) ** 2 + spec.imag.astype(np.float64) ** 2
-    power_u = power_per_ant.sum(axis=1)  # (U, N_r, N_d)
+    power_u = (spec.real * spec.real + spec.imag * spec.imag).sum(
+        axis=1, dtype=np.float64
+    )  # (U, N_r, N_d)
 
     range_m = rd_spec.range_m
     doppler_hz = rd_spec.doppler_hz
