@@ -170,7 +170,7 @@ def test_to_enu_rejects_invalid_coordinates(lon, lat, alt):
 
 
 def test_origin_from_config_raises_when_missing():
-    with pytest.raises(KeyError, match="origin_wgs84"):
+    with pytest.raises(KeyError, match="channel"):
         origin_from_config({})
 
 
@@ -362,39 +362,90 @@ def test_to_enu_rejects_additional_invalid_coordinates_and_shapes(lon, lat, alt)
         to_enu(lon, lat, alt, origin=TSN_ORIGIN)
 
 
-def test_origin_from_config_precedence_and_defaults():
-    # geofence.origin_wgs84 takes precedence over channel.origin_wgs84
+@pytest.mark.parametrize(
+    ("lon", "lat", "alt"),
+    [
+        (True, 10.8, 0.0),
+        (106.6, False, 0.0),
+        (106.6, 10.8, True),
+        ("106.6", 10.8, 0.0),
+        (106.6, "10.8", 0.0),
+        (106.6, 10.8, "0.0"),
+        ([True, False], [10.8, 10.9], 0.0),
+        ([106.652, True], [10.8188, 10.8188], 10.0),
+        (np.array([True, False]), np.array([10.8, 10.9]), 0.0),
+        (106.6, 10.8, None),
+        (106.6 + 1j, 10.8, 0.0),
+    ],
+)
+def test_to_enu_rejects_bool_and_non_numeric_inputs(lon, lat, alt):
+    with pytest.raises(TypeError, match="real numbers"):
+        to_enu(lon, lat, alt, origin=TSN_ORIGIN)
+
+
+def test_origin_from_config_reads_only_channel_origin_and_requires_all_keys():
+    # geofence.origin_wgs84 is ignored; channel.origin_wgs84 is the single source of truth
     cfg_both = {
-        "geofence": {"origin_wgs84": {"lat_deg": 10.82, "lon_deg": 106.66}},
+        "geofence": {"origin_wgs84": {"lat_deg": 10.82, "lon_deg": 106.66, "alt_m": 99.0}},
         "channel": {"origin_wgs84": {"lat_deg": 10.81, "lon_deg": 106.65, "alt_m": 15.0}},
     }
-    assert origin_from_config(cfg_both) == EnuOrigin(lat_deg=10.82, lon_deg=106.66, alt_m=0.0)
+    assert origin_from_config(cfg_both) == EnuOrigin(lat_deg=10.81, lon_deg=106.65, alt_m=15.0)
 
-    # Empty or null (YAML blank) geofence section falls back to channel.origin_wgs84
-    for geofence_val in ({}, None):
-        cfg_fallback = {
-            "geofence": geofence_val,
-            "channel": {"origin_wgs84": {"lat_deg": 10.8188, "lon_deg": 106.6520}},
-        }
-        assert origin_from_config(cfg_fallback) == EnuOrigin(
-            lat_deg=10.8188, lon_deg=106.6520, alt_m=0.0
-        )
+    # Having only geofence.origin_wgs84 must fail rather than silently shifting the ENU frame
+    cfg_geofence_only = {
+        "geofence": {"origin_wgs84": {"lat_deg": 10.82, "lon_deg": 106.66, "alt_m": 10.0}},
+    }
+    with pytest.raises(KeyError, match="channel"):
+        origin_from_config(cfg_geofence_only)
 
 
 @pytest.mark.parametrize(
-    ("cfg", "exc"),
+    ("cfg", "exc", "match"),
     [
-        ({"geofence": None, "channel": None}, KeyError),
-        ({"geofence": "bad"}, TypeError),
-        ({"geofence": None, "channel": "bad"}, TypeError),
-        ({"geofence": {"origin_wgs84": {"lat_deg": 10.8}}}, KeyError),
-        ({"channel": {"origin_wgs84": {"lon_deg": 106.6}}}, KeyError),
-        ({"geofence": {"origin_wgs84": {"lat_deg": 95.0, "lon_deg": 106.6}}}, ValueError),
-        ({"geofence": {"origin_wgs84": {"lat_deg": 10.8, "lon_deg": "bad"}}}, TypeError),
+        ({"channel": None}, KeyError, "channel"),
+        ({"channel": "bad"}, TypeError, "channel"),
+        ({"channel": {}}, KeyError, "origin_wgs84"),
+        ({"channel": {"origin_wgs84": None}}, KeyError, "origin_wgs84"),
+        ({"channel": {"origin_wgs84": "bad"}}, TypeError, "origin_wgs84"),
+        (
+            {"channel": {"origin_wgs84": {"lon_deg": 106.6, "alt_m": 10.0}}},
+            KeyError,
+            "lat_deg",
+        ),
+        (
+            {"channel": {"origin_wgs84": {"lat_deg": 10.8, "alt_m": 10.0}}},
+            KeyError,
+            "lon_deg",
+        ),
+        (
+            {"channel": {"origin_wgs84": {"lat_deg": 10.8, "lon_deg": 106.6}}},
+            KeyError,
+            "alt_m",
+        ),
+        (
+            {"channel": {"origin_wgs84": {"lat_deg": 10.8, "lon_deg": 106.6, "alt": 10.0}}},
+            KeyError,
+            "alt_m",
+        ),
+        (
+            {"channel": {"origin_wgs84": {"lat_deg": 10.8, "lon_deg": 106.6, "alt_m": None}}},
+            KeyError,
+            "alt_m",
+        ),
+        (
+            {"channel": {"origin_wgs84": {"lat_deg": 95.0, "lon_deg": 106.6, "alt_m": 10.0}}},
+            ValueError,
+            "lat_deg",
+        ),
+        (
+            {"channel": {"origin_wgs84": {"lat_deg": 10.8, "lon_deg": "bad", "alt_m": 10.0}}},
+            TypeError,
+            "lon_deg",
+        ),
     ],
 )
-def test_origin_from_config_rejects_malformed_origin(cfg, exc):
-    with pytest.raises(exc):
+def test_origin_from_config_rejects_malformed_origin(cfg, exc, match):
+    with pytest.raises(exc, match=match):
         origin_from_config(cfg)
 
 
@@ -429,7 +480,18 @@ def test_load_geojson_rejects_missing_malformed_and_invalid_root(tmp_path):
             load_geojson(p)
 
 
-def test_geojson_feature_to_enu_altitude_modes_and_polygon_hole():
+def test_geojson_feature_to_enu_altitude_modes_and_rejects_polygon_hole():
+    # 2D LineString vertices with alt_m=None default to origin.alt_m (so origin vertex -> up=0 m)
+    feat_2d = {
+        "type": "Feature",
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[TSN_ORIGIN.lon_deg, TSN_ORIGIN.lat_deg]],
+        },
+    }
+    enu_2d = geojson_feature_to_enu(feat_2d, TSN_ORIGIN)
+    np.testing.assert_allclose(enu_2d, [[0.0, 0.0, 0.0]], atol=1e-9)
+
     # 3D LineString vertices: alt_m=None uses per-vertex 3rd coordinate
     feat_3d = {
         "type": "Feature",
@@ -448,7 +510,7 @@ def test_geojson_feature_to_enu_altitude_modes_and_polygon_hole():
     enu_override = geojson_feature_to_enu(feat_3d, TSN_ORIGIN, alt_m=210.0)
     np.testing.assert_allclose(enu_override, [[0.0, 0.0, 200.0], [0.0, 0.0, 200.0]], atol=1e-9)
 
-    # Polygon with exterior ring + interior hole converts only the exterior ring
+    # Polygon with interior ring (hole) must raise ValueError instead of silently dropping it
     exterior = [
         [TSN_ORIGIN.lon_deg, TSN_ORIGIN.lat_deg],
         [TSN_ORIGIN.lon_deg + 0.001, TSN_ORIGIN.lat_deg],
@@ -465,10 +527,8 @@ def test_geojson_feature_to_enu_altitude_modes_and_polygon_hole():
         "type": "Feature",
         "geometry": {"type": "Polygon", "coordinates": [exterior, hole]},
     }
-    enu_poly = geojson_feature_to_enu(poly_with_hole, TSN_ORIGIN, alt_m=30.0)
-    assert enu_poly.shape == (4, 3)
-    np.testing.assert_allclose(enu_poly[0], [0.0, 0.0, 20.0], atol=1e-9)
-    np.testing.assert_allclose(enu_poly[0], enu_poly[-1], atol=1e-9)
+    with pytest.raises(ValueError, match="interior rings"):
+        geojson_feature_to_enu(poly_with_hole, TSN_ORIGIN, alt_m=30.0)
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 # data/geo
 
-GeoJSON ranh giới sân bay và đường băng quanh Cảng hàng không quốc tế Tân Sơn Nhất (phụ trách: @NgoHoangThaiDuong).
+GeoJSON ranh giới sân bay và đường băng quanh Cảng hàng không quốc tế Tân Sơn Nhất (phụ trách: @PasserineVKK).
 
 - Hệ tọa độ WGS84 (EPSG:4326), thứ tự `[kinh độ, vĩ độ]` theo chuẩn RFC 7946 GeoJSON.
 - Giữ tệp nhỏ: pre-commit chặn tệp lớn hơn 1 MB.
@@ -20,4 +20,4 @@ GeoJSON ranh giới sân bay và đường băng quanh Cảng hàng không quố
   - Đường băng `07R/25L`: `way/54242256` (`aeroway=runway`, `length=3800`, `width=46`, `ele=10`).
   - Đường băng `07L/25R`: `way/60946402` (`aeroway=runway`, `length=3048`, `width=46`, `ele=10`).
 - **Truy xuất:** Overpass API (`https://overpass.kumi.systems/api/interpreter`), ngày `2026-12-24`.
-- **Ghi chú phạm vi:** Ranh giới trong `tsn.geojson` là ranh giới địa lý sân bay và tim đường băng từ OpenStreetMap dùng cho PoC mô phỏng (giả định A5 trong đề cương); khi có dữ liệu hành lang cấm bay chính thức của cơ quan hàng không, thay thế đa giác tương ứng mà không phải đổi mã chuyển đổi tọa độ.
+- **Ghi chú phạm vi:** Ranh giới trong `tsn.geojson` là ranh giới địa lý sân bay và tim hai đường băng từ OpenStreetMap dùng cho PoC mô phỏng (giả định A5 trong đề cương); tệp hiện chưa chứa đa giác hành lang cất hạ cánh 3D (hành lang 3D sẽ được dựng từ hai đường băng này trong #84). Khi có dữ liệu hành lang cấm bay chính thức của cơ quan hàng không, thay thế đa giác tương ứng mà không phải đổi mã chuyển đổi tọa độ.

@@ -1,6 +1,6 @@
 """Restricted airspace geofencing around Tan Son Nhat Airport and alert levels.
 
-Owner: @NgoHoangThaiDuong (V2); OSM-to-ENU coordinate utilities (#28) by @PasserineVKK.
+Owner: @PasserineVKK; OSM-to-ENU coordinate utilities (#28).
 """
 
 from airguard.geofence.coordinates import (

@@ -3,7 +3,10 @@
 Conventions aligned with ``config/base.yaml`` (#11) and ``docs/data-contract.md``:
 
 * Geographic inputs follow GeoJSON / WGS84 order: longitude ``lon_deg`` in ``[-180, 180]``,
-  latitude ``lat_deg`` in ``[-90, 90]``, and ellipsoidal altitude ``alt_m`` (m).
+  latitude ``lat_deg`` in ``[-90, 90]``, and altitude ``alt_m`` (m). Technically WGS84 uses
+  ellipsoidal height while OSM ``ele`` is height above mean sea level (MSL); because the
+  origin and all points in this repository share the same vertical datum, the locally
+  constant geoid undulation cancels out in relative ENU coordinates.
 * Output coordinates are in the local **East-North-Up (ENU)** tangent plane in meters
   ``(east_m, north_m, up_m)``, centered at ``origin`` (gNB ground foot near Tan Son Nhat
   International Airport).
@@ -37,7 +40,8 @@ class EnuOrigin:
     Attributes:
         lat_deg: Origin latitude (degrees, in ``[-90, 90]``).
         lon_deg: Origin longitude (degrees, in ``[-180, 180]``).
-        alt_m: Height above the WGS84 ellipsoid (m, default ``0.0``).
+        alt_m: Origin vertical height (m, default ``0.0``; shared vertical datum
+            across origin and transformed points, see module docstring).
     """
 
     lat_deg: float
@@ -66,32 +70,56 @@ def _wgs84_to_ecef_transformer() -> Transformer:
     return Transformer.from_crs("EPSG:4979", "EPSG:4978", always_xy=True)
 
 
+def _contains_bool(value: object) -> bool:
+    if isinstance(value, bool):
+        return True
+    if isinstance(value, (list, tuple)):
+        return any(_contains_bool(item) for item in value)
+    return False
+
+
+def _as_numeric_float64(name: str, value: ArrayLike) -> NDArray[np.float64]:
+    if not isinstance(value, np.ndarray) and _contains_bool(value):
+        raise TypeError(f"{name} must contain real numbers (not bool), got {value!r}")
+    arr = np.asarray(value)
+    if not (np.issubdtype(arr.dtype, np.integer) or np.issubdtype(arr.dtype, np.floating)):
+        raise TypeError(
+            f"{name} must contain real numbers (not bool or strings), got dtype {arr.dtype}"
+        )
+    return arr.astype(np.float64, copy=False)
+
+
 def origin_from_config(cfg: Mapping[str, Any]) -> EnuOrigin:
-    """Read ENU origin from configuration (prefers ``geofence.origin_wgs84``, then ``channel.origin_wgs84``).
+    """Read ENU origin from ``cfg["channel"]["origin_wgs84"]``.
+
+    All three keys (``lat_deg``, ``lon_deg``, ``alt_m``) are required; no fallback
+    section or silent altitude default is used so geofence polygons stay aligned
+    with the channel coordinate frame.
 
     Raises:
-        KeyError: Neither ``geofence.origin_wgs84`` nor ``channel.origin_wgs84`` is defined.
-        ValueError, TypeError: Invalid origin coordinate values.
+        KeyError: Missing ``channel``, ``channel.origin_wgs84``, or any of
+            ``lat_deg``, ``lon_deg``, ``alt_m``.
+        TypeError, ValueError: Malformed section or invalid coordinate values.
     """
-    geofence_cfg = cfg.get("geofence")
-    if geofence_cfg is not None and not isinstance(geofence_cfg, Mapping):
+    if "channel" not in cfg or cfg["channel"] is None:
+        raise KeyError("Missing required config section 'channel'")
+    channel_cfg = cfg["channel"]
+    if not isinstance(channel_cfg, Mapping):
+        raise TypeError(f"cfg['channel'] must be a mapping, got {type(channel_cfg).__name__}")
+    if "origin_wgs84" not in channel_cfg or channel_cfg["origin_wgs84"] is None:
+        raise KeyError("Missing required config key 'channel.origin_wgs84'")
+    raw = channel_cfg["origin_wgs84"]
+    if not isinstance(raw, Mapping):
         raise TypeError(
-            f"cfg['geofence'] must be a mapping or None, got {type(geofence_cfg).__name__}"
+            f"cfg['channel']['origin_wgs84'] must be a mapping, got {type(raw).__name__}"
         )
-    raw = geofence_cfg.get("origin_wgs84") if geofence_cfg is not None else None
-    if raw is None:
-        channel_cfg = cfg.get("channel")
-        if channel_cfg is not None and not isinstance(channel_cfg, Mapping):
-            raise TypeError(
-                f"cfg['channel'] must be a mapping or None, got {type(channel_cfg).__name__}"
-            )
-        raw = channel_cfg.get("origin_wgs84") if channel_cfg is not None else None
-    if raw is None:
-        raise KeyError("Missing origin_wgs84 in cfg['geofence'] or cfg['channel']")
+    for key in ("lat_deg", "lon_deg", "alt_m"):
+        if key not in raw or raw[key] is None:
+            raise KeyError(f"Missing required config key 'channel.origin_wgs84.{key}'")
     return EnuOrigin(
         lat_deg=raw["lat_deg"],
         lon_deg=raw["lon_deg"],
-        alt_m=raw.get("alt_m", 0.0),
+        alt_m=raw["alt_m"],
     )
 
 
@@ -109,7 +137,7 @@ def to_enu(
     Args:
         lon_deg: WGS84 longitude (degrees, ``[-180, 180]``).
         lat_deg: WGS84 latitude (degrees, ``[-90, 90]``).
-        alt_m: Height above the WGS84 ellipsoid (m, default ``0.0``).
+        alt_m: Vertical height in the same datum as ``origin.alt_m`` (m, default ``0.0``).
         origin: Local ENU frame origin ``EnuOrigin``.
 
     Returns:
@@ -117,12 +145,13 @@ def to_enu(
         ``(east_m, north_m, up_m)`` in meters. Scalar inputs return shape ``(3,)``.
 
     Raises:
+        TypeError: Boolean or non-real coordinate inputs.
         ValueError: Non-finite values or out-of-range latitude/longitude.
     """
     lon_arr, lat_arr, alt_arr = np.broadcast_arrays(
-        np.asarray(lon_deg, dtype=np.float64),
-        np.asarray(lat_deg, dtype=np.float64),
-        np.asarray(alt_m, dtype=np.float64),
+        _as_numeric_float64("lon_deg", lon_deg),
+        _as_numeric_float64("lat_deg", lat_deg),
+        _as_numeric_float64("alt_m", alt_m),
     )
     if not (
         np.all(np.isfinite(lon_arr))
@@ -206,7 +235,9 @@ def geojson_feature_to_enu(
         for all ``P`` vertices.
 
     Raises:
-        ValueError: Unsupported geometry type or empty coordinate array.
+        TypeError: Non-real or boolean ``alt_m`` override.
+        ValueError: Unsupported geometry type, ``Polygon`` with interior rings (holes),
+            or empty/malformed coordinate array.
     """
     geom = feature.get("geometry")
     if not isinstance(geom, Mapping):
@@ -217,6 +248,8 @@ def geojson_feature_to_enu(
     if geom_type == "Polygon":
         if not coords or not coords[0]:
             raise ValueError("Polygon has no exterior coordinate ring")
+        if len(coords) > 1:
+            raise ValueError("Polygon with interior rings (holes) is not supported")
         ring = coords[0]
     elif geom_type == "LineString":
         if not coords:
