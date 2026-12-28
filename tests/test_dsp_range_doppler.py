@@ -350,7 +350,7 @@ def test_range_doppler_combines_antennas_and_preserves_ue_axis():
     np.testing.assert_allclose(phase_diff, np.pi * 0.35, atol=1e-12)
 
 
-def test_range_doppler_defaults_work_without_dsp_section():
+def test_range_doppler_raises_without_dsp_section():
     cfg = {
         "channel": {
             "tone_spacing_hz": 60.0e3,
@@ -361,8 +361,11 @@ def test_range_doppler_defaults_work_without_dsp_section():
         64, 32, range_m=400.0, doppler_hz=25.0, tone_spacing_hz=60.0e3, srs_period_s=2.5e-3
     )
 
-    rd = range_doppler(h, cfg)
+    with pytest.raises(KeyError, match="dsp"):
+        range_doppler(h, cfg)
 
+    # Explicit keyword overrides still allow calling without a dsp section
+    rd = range_doppler(h, cfg, n_range=64, n_doppler=32, window="hann")
     assert rd.power.shape == (64, 32)
 
 
@@ -767,38 +770,68 @@ def test_range_doppler_doppler_nyquist_boundaries_and_odd_doppler_length():
 
 
 def test_range_doppler_minimal_valid_dimensions():
-    cfg_min = {"channel": {"tone_spacing_hz": 60.0e3, "srs_period_s": 2.5e-3}}
+    cfg_1x1 = _make_cfg(
+        num_tones=1, srs_per_cpi=1, window="rect", range_fft_size=1, doppler_fft_size=1
+    )
 
     # 1x1 matrix with rect window returns exact identity spectrum and |h|^2
     h_1x1 = np.array([[3.0 + 4.0j]], dtype=np.complex128)
-    spec_1x1 = range_doppler_spectrum(h_1x1, cfg_min, window="rect")
-    rd_1x1 = range_doppler(h_1x1, cfg_min, window="rect")
+    spec_1x1 = range_doppler_spectrum(h_1x1, cfg_1x1)
+    rd_1x1 = range_doppler(h_1x1, cfg_1x1)
     np.testing.assert_allclose(spec_1x1.spectrum, h_1x1, rtol=1e-12, atol=0.0)
     np.testing.assert_allclose(rd_1x1.power, [[25.0]], rtol=1e-12, atol=0.0)
 
     # 3x3 matrix is the exact minimum valid size for Hann window (center weight = 1, edges = 0)
+    cfg_3x3 = _make_cfg(
+        num_tones=3, srs_per_cpi=3, window="hann", range_fft_size=3, doppler_fft_size=3
+    )
     h_3x3 = np.full((3, 3), 2.0 - 1.0j, dtype=np.complex128)
-    rd_3x3 = range_doppler(h_3x3, cfg_min, window="hann")
+    rd_3x3 = range_doppler(h_3x3, cfg_3x3)
     assert rd_3x3.power.shape == (3, 3)
     # Only center sample survives 3-pt Hann [0, 1, 0], so total Parseval energy == |2 - 1j|^2 == 5
     np.testing.assert_allclose(np.sum(rd_3x3.power), 5.0, rtol=1e-12, atol=0.0)
 
 
 @pytest.mark.parametrize(
-    "dsp_section",
+    ("dsp_section", "match"),
     [
-        {},
-        None,
-        {"range_doppler": None},
+        (None, "dsp"),
+        ({}, "dsp\\.range_doppler"),
+        ({"range_doppler": None}, "dsp\\.range_doppler"),
+        ({"range_doppler": {}}, "dsp\\.range_doppler\\.window"),
+        (
+            {"range_doppler": {"range_fft_size": 16, "doppler_fft_size": 8}},
+            "dsp\\.range_doppler\\.window",
+        ),
+        (
+            {"range_doppler": {"window": None, "range_fft_size": 16, "doppler_fft_size": 8}},
+            "dsp\\.range_doppler\\.window",
+        ),
+        (
+            {"range_doppler": {"window": "hann", "doppler_fft_size": 8}},
+            "dsp\\.range_doppler\\.range_fft_size",
+        ),
+        (
+            {"range_doppler": {"window": "hann", "range_fft_size": None, "doppler_fft_size": 8}},
+            "dsp\\.range_doppler\\.range_fft_size",
+        ),
+        (
+            {"range_doppler": {"window": "hann", "range_fft_size": 16}},
+            "dsp\\.range_doppler\\.doppler_fft_size",
+        ),
+        (
+            {"range_doppler": {"window": "hann", "range_fft_size": 16, "doppler_fft_size": None}},
+            "dsp\\.range_doppler\\.doppler_fft_size",
+        ),
     ],
 )
-def test_range_doppler_empty_or_null_dsp_section_uses_defaults(dsp_section):
+def test_range_doppler_rejects_missing_or_null_dsp_range_doppler_keys(dsp_section, match):
     cfg = {
         "channel": {"tone_spacing_hz": 60.0e3, "srs_period_s": 2.5e-3},
         "dsp": dsp_section,
     }
-    rd = range_doppler(np.ones((8, 8), dtype=np.complex128), cfg)
-    assert rd.power.shape == (8, 8)
+    with pytest.raises(KeyError, match=match):
+        range_doppler(np.ones((8, 8), dtype=np.complex128), cfg)
 
 
 @pytest.mark.parametrize(

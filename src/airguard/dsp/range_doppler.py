@@ -140,6 +140,28 @@ def range_doppler_axes(
     return range_m, doppler_hz
 
 
+def _require_rd_cfg(cfg: Mapping[str, Any]) -> Mapping[str, Any]:
+    if "dsp" not in cfg or cfg["dsp"] is None:
+        raise KeyError("Missing required config section 'dsp'")
+    dsp_cfg = cfg["dsp"]
+    if not isinstance(dsp_cfg, Mapping):
+        raise TypeError(f"cfg['dsp'] must be a mapping, got {type(dsp_cfg).__name__}")
+    if "range_doppler" not in dsp_cfg or dsp_cfg["range_doppler"] is None:
+        raise KeyError("Missing required config section 'dsp.range_doppler'")
+    rd_cfg = dsp_cfg["range_doppler"]
+    if not isinstance(rd_cfg, Mapping):
+        raise TypeError(
+            f"cfg['dsp']['range_doppler'] must be a mapping, got {type(rd_cfg).__name__}"
+        )
+    return rd_cfg
+
+
+def _require_rd_key(rd_cfg: Mapping[str, Any], key: str) -> Any:
+    if key not in rd_cfg or rd_cfg[key] is None:
+        raise KeyError(f"Missing required config key 'dsp.range_doppler.{key}'")
+    return rd_cfg[key]
+
+
 def range_doppler_spectrum(
     h: ArrayLike,
     cfg: Mapping[str, Any],
@@ -150,7 +172,7 @@ def range_doppler_spectrum(
 ) -> RangeDopplerSpectrum:
     """Compute the complex 2D Range-Doppler spectrum of ``h[..., k, m]``.
 
-    Reads ``channel.tone_spacing_hz``, ``channel.srs_period_s``, and optional
+    Reads ``channel.tone_spacing_hz``, ``channel.srs_period_s``, and required
     ``dsp.range_doppler.{window, range_fft_size, doppler_fft_size}`` from ``cfg``.
     Explicit keyword arguments override config values when not ``None``.
 
@@ -158,19 +180,17 @@ def range_doppler_spectrum(
         h: Complex channel array of shape ``(..., K, M)`` where ``K`` is the number
             of SRS tones and ``M`` is the number of SRS occasions per CPI.
         cfg: Scenario configuration mapping from ``airguard.io.config.load_scenario``.
-        n_range: Zero-padded range IFFT size (defaults to
-            ``dsp.range_doppler.range_fft_size`` or ``K`` if unset).
-        n_doppler: Slow-time Doppler FFT size (defaults to
-            ``dsp.range_doppler.doppler_fft_size`` or ``M`` if unset).
-        window: Window type ``"hann"`` or ``"rect"`` (defaults to
-            ``dsp.range_doppler.window`` or ``"hann"``).
+        n_range: Optional override for ``dsp.range_doppler.range_fft_size`` (>= ``K``).
+        n_doppler: Optional override for ``dsp.range_doppler.doppler_fft_size`` (>= ``M``).
+        window: Optional override for ``dsp.range_doppler.window`` (``"hann"`` or ``"rect"``).
 
     Returns:
         ``RangeDopplerSpectrum`` containing complex spectrum ``(..., n_range, n_doppler)``,
         ``range_m`` (m), and ``doppler_hz`` (Hz).
 
     Raises:
-        KeyError: Missing required key in ``cfg["channel"]``.
+        KeyError: Missing required key in ``cfg["channel"]`` or
+            ``cfg["dsp"]["range_doppler"]`` (when not overridden by keyword arguments).
         TypeError: Invalid parameter type.
         ValueError: ``h.ndim < 2``, non-finite entries, FFT size smaller than input
             dimension, or unsupported window name.
@@ -188,25 +208,15 @@ def range_doppler_spectrum(
     tone_spacing_hz = _positive_float("channel.tone_spacing_hz", ch["tone_spacing_hz"])
     srs_period_s = _positive_float("channel.srs_period_s", ch["srs_period_s"])
 
-    dsp_cfg = cfg.get("dsp")
-    if dsp_cfg is None:
-        dsp_cfg = {}
-    elif not isinstance(dsp_cfg, Mapping):
-        raise TypeError(f"cfg['dsp'] must be a mapping or None, got {type(dsp_cfg).__name__}")
-
-    rd_cfg = dsp_cfg.get("range_doppler")
-    if rd_cfg is None:
-        rd_cfg = {}
-    elif not isinstance(rd_cfg, Mapping):
-        raise TypeError(
-            f"cfg['dsp']['range_doppler'] must be a mapping or None, got {type(rd_cfg).__name__}"
-        )
-    win_name = rd_cfg.get("window", "hann") if window is None else window
+    rd_cfg = (
+        _require_rd_cfg(cfg) if (window is None or n_range is None or n_doppler is None) else {}
+    )
+    win_name = _require_rd_key(rd_cfg, "window") if window is None else window
     if not isinstance(win_name, str):
         raise TypeError(f"window must be a string, got {type(win_name).__name__} {win_name!r}")
 
-    nr_raw = rd_cfg.get("range_fft_size", num_tones) if n_range is None else n_range
-    nd_raw = rd_cfg.get("doppler_fft_size", num_srs) if n_doppler is None else n_doppler
+    nr_raw = _require_rd_key(rd_cfg, "range_fft_size") if n_range is None else n_range
+    nd_raw = _require_rd_key(rd_cfg, "doppler_fft_size") if n_doppler is None else n_doppler
     nr = _positive_int("range_fft_size", nr_raw, minimum=num_tones)
     nd = _positive_int("doppler_fft_size", nd_raw, minimum=num_srs)
 
@@ -254,6 +264,9 @@ def range_doppler(
         and ``doppler_hz`` (Hz).
 
     Raises:
+        KeyError: Missing required key in ``cfg["channel"]`` or
+            ``cfg["dsp"]["range_doppler"]`` (when not overridden by keyword arguments).
+        TypeError: Invalid parameter or config section type.
         ValueError: ``combine_antennas=True`` on an array with fewer than 3 dimensions,
             or invalid inputs/configuration.
     """
