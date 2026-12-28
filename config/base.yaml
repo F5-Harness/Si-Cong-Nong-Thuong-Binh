@@ -11,17 +11,16 @@ channel:           # V1 + Khuyen (#11): UL-SRS channel H[k, m] parameters (VN 10
   carrier_hz: 3.75e+9           # 3.75 GHz (center of 3700-3800 MHz block, lambda ~= 0.08 m)
   bandwidth_hz: 100.0e+6        # 100 MHz (273 PRBs at 30 kHz SCS, 3GPP TS 38.101-1 Table 5.3.2-1)
   subcarrier_spacing_hz: 30.0e+3
-  srs_comb: 2                   # SRS comb-2 (K_TC = 2)
-  tone_spacing_hz: 60.0e+3      # K_TC * SCS = 60 kHz
+  tone_spacing_hz: 60.0e+3      # SRS comb-2 (K_TC = 2): K_TC * SCS = 60 kHz
   num_tones: 1632               # m_SRS,0 = 272 PRBs, comb-2 (ETSI TS 138 211 Table 6.4.1.4.3-1, C_SRS=61..63; see #23)
   srs_period_s: 2.5e-3          # ASSUMPTION: one SRS per 2.5 ms TDD period (not a commercial network default)
   srs_per_cpi: 128              # T_CPI = 128 * 2.5 ms = 320 ms
   snr_db_range: [-30.0, 0.0]    # pre-integration echo SNR sweep range (dB)
-  snr_db: -10.0                 # default per-sample echo SNR on H[k, m] (dB)
-  direct_to_echo_db: 30.0       # direct path power above echo (dB)
+  snr_db: -10.0                 # ASSUMPTION: default per-sample echo SNR on H[k, m] (dB)
+  direct_to_echo_db: 30.0       # ASSUMPTION: direct path power above echo (dB)
   gnb_antennas: 4               # 4-element ULA at gNB
   antenna_spacing_wavelengths: 0.5
-  antenna_axis: [0.0, 1.0, 0.0] # ULA axis along North (+y); boresight +x (East), theta = 0 broadside
+  antenna_axis: [0.0, 1.0, 0.0] # ULA axis along North (+y); theta is cone angle around axis, theta = 0 is the plane perpendicular to axis (East, West, and up)
   # Local ENU frame (m): origin on the ground directly below gNB near Tan Son Nhat Airport
   origin_wgs84:                 # WGS84 origin of ENU frame (shared with #28 and mock)
     lat_deg: 10.8188
@@ -31,7 +30,7 @@ channel:           # V1 + Khuyen (#11): UL-SRS channel H[k, m] parameters (VN 10
   ues_m:                        # 2 fixed SRS-transmitting UEs for 3D altitude observability
     - [-240.0, 0.0, 2.0]
     - [0.0, -240.0, 2.0]
-  reflectors:                   # static clutter scatterers (power relative to echo in dB)
+  reflectors:                   # ASSUMPTION: static clutter scatterers (power relative to echo in dB)
     - {position_m: [150.0, 200.0, 20.0], to_echo_db: 20.0}
     - {position_m: [300.0, -150.0, 30.0], to_echo_db: 15.0}
     - {position_m: [-200.0, 350.0, 15.0], to_echo_db: 10.0}
@@ -43,5 +42,5 @@ dsp:               # @PasserineVKK: SVD, Range-Doppler, CFAR
     doppler_fft_size: 128       # slow-time Doppler FFT length (>= srs_per_cpi; bin spacing = 3.125 Hz)
 
 tracker: {}        # @PasserineVKK: Gauss-Newton, EKF, Hungarian
-geofence: {}       # @NgoHoangThaiDuong: GeoJSON files in data/geo/, alert thresholds
+geofence: {}       # @PasserineVKK: GeoJSON files in data/geo/, alert thresholds
 eval: {}           # @ThachTheStone: metrics, Monte Carlo runner

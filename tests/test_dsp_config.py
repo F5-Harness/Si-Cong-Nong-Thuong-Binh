@@ -27,12 +27,12 @@ def test_base_channel_radio_parameters_are_physically_consistent(config_dir, nam
     np.testing.assert_allclose(ch["bandwidth_hz"], 100.0e6, rtol=0.0, atol=0.0)
     np.testing.assert_allclose(ch["subcarrier_spacing_hz"], 30.0e3, rtol=0.0, atol=0.0)
 
-    # SRS comb-2: Delta_f_SRS = K_TC * SCS, occupied SRS span <= channel bandwidth.
+    # SRS comb-2: Delta_f_SRS = 2 * SCS, occupied SRS span <= channel bandwidth.
     # Ref: ETSI TS 138 211 V18.6.0 (2025-04), Clause 6.4.1.4.3 & Table 6.4.1.4.3-1 (C_SRS=60->1584, 61..63->1632);
     #      3GPP TS 38.101-1 Table 5.3.2-1 (100 MHz, 30 kHz SCS -> 273 PRBs).
-    assert ch["srs_comb"] == 2
+    assert "srs_comb" not in ch
     np.testing.assert_allclose(
-        ch["tone_spacing_hz"], ch["srs_comb"] * ch["subcarrier_spacing_hz"], rtol=0.0, atol=0.0
+        ch["tone_spacing_hz"], 2 * ch["subcarrier_spacing_hz"], rtol=0.0, atol=0.0
     )
     assert ch["num_tones"] in (1584, 1632)
     occupied_bw_hz = ch["num_tones"] * ch["tone_spacing_hz"]
@@ -188,6 +188,7 @@ def test_base_yaml_has_all_module_sections_and_no_null_radio_values(config_dir):
     base = load_yaml(config_dir / "base.yaml")
 
     assert {"run", "channel", "dsp", "tracker", "geofence", "eval"} <= set(base)
+    assert "srs_comb" not in base["channel"]
     for section in ("run", "channel"):
         assert all(v is not None for v in base[section].values())
     assert all(v is not None for v in base["dsp"]["range_doppler"].values())
@@ -195,17 +196,26 @@ def test_base_yaml_has_all_module_sections_and_no_null_radio_values(config_dir):
 
 def test_s1_cpi_count_and_doppler_nyquist_margin(config_dir):
     cfg = load_scenario("S1", config_dir)
-    ch = cfg["channel"]
 
     # 60.0 s / 0.32 s = 187.5 -> 187 complete CPIs
     assert num_cpis(cfg) == 187
 
     # Worst-case bistatic Doppler |f_D| <= 2 * ||v|| / lambda must stay strictly below PRF/2 (200 Hz)
-    wavelength_m = c / ch["carrier_hz"]
-    nyquist_hz = 1.0 / (2.0 * ch["srs_period_s"])
-    speed_mps = float(np.linalg.norm(cfg["scenario"]["uav"]["velocity_mps"]))
-    max_bistatic_doppler_hz = 2.0 * speed_mps / wavelength_m
-    assert 0.0 < max_bistatic_doppler_hz < nyquist_hz
+    # across every scenario that defines a UAV trajectory.
+    checked = 0
+    for name in SCENARIOS:
+        sc_cfg = load_scenario(name, config_dir)
+        uav = sc_cfg.get("scenario", {}).get("uav")
+        if uav is None:
+            continue
+        ch = sc_cfg["channel"]
+        wavelength_m = c / ch["carrier_hz"]
+        nyquist_hz = 1.0 / (2.0 * ch["srs_period_s"])
+        speed_mps = float(np.linalg.norm(uav["velocity_mps"]))
+        max_bistatic_doppler_hz = 2.0 * speed_mps / wavelength_m
+        assert 0.0 < max_bistatic_doppler_hz < nyquist_hz
+        checked += 1
+    assert checked >= 1
 
 
 def test_scenario_override_preserves_base_keys_without_mutating_base(config_dir):
@@ -225,7 +235,7 @@ def test_scenario_override_preserves_base_keys_without_mutating_base(config_dir)
     assert overridden["channel"]["num_tones"] == 1584
     assert overridden["dsp"]["range_doppler"]["window"] == "rect"
     # Non-overridden sibling keys stay intact and physically valid
-    assert overridden["channel"]["srs_comb"] == 2
+    assert overridden["channel"]["tone_spacing_hz"] == base_cfg["channel"]["tone_spacing_hz"]
     assert overridden["channel"]["origin_wgs84"] == base_cfg["channel"]["origin_wgs84"]
     assert overridden["dsp"]["range_doppler"]["range_fft_size"] >= 1584
     assert (
