@@ -21,6 +21,7 @@ Cần biết gì thì mở file nào. Mỗi chủ đề một file nguồn: sử
 | Cài, sinh mock, chạy và kiểm tra giao diện React | [frontend/README.md](../frontend/README.md) |
 | Checklist hồ sơ dự thi, câu hỏi gửi BTC | [ho-so/checklist.md](ho-so/checklist.md) |
 | Dàn ý và phân công viết thuyết minh | [ho-so/thuyet-minh.md](ho-so/thuyet-minh.md) |
+| Người dùng, tình huống sử dụng, luồng thao tác | [ux/persona-flow.md](ux/persona-flow.md) |
 
 Thư mục dùng khi có nội dung:
 
@@ -31,4 +32,4 @@ Thư mục dùng khi có nội dung:
 | `docs/architecture/` | Sơ đồ C4 (Mermaid), sơ đồ tương tác trong `interactive/` |
 | `docs/plans/` | Kế hoạch làm việc của từng người, **không commit** |
 
-Lỗi và việc cần làm: [GitHub Issues](https://github.com/F5-Harness/AirGuard-5G-PoC/issues). Kết quả test, review, số liệu: comment trong PR hoặc issue, không tạo file báo cáo trong repo.
+Lỗi và việc cần làm: [GitHub Issues](https://github.com/F5-Harness/Si-Cong-Nong-Thuong-Binh/issues). Kết quả test, review, số liệu: comment trong PR hoặc issue, không tạo file báo cáo trong repo.
