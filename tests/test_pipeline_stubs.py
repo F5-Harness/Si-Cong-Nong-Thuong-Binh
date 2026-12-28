@@ -20,11 +20,22 @@ N_CPI = 3
 STEPS = ("simulate", "detect", "track", "assess")
 
 
+def _fake_track(detections, cfg):
+    cpis = sorted({d.cpi for d in detections})
+    return [Track(track_id=0, cpi=c, x=0.0, y=0.0, z=0.0, vx=0.0, vy=0.0, vz=0.0) for c in cpis]
+
+
 @pytest.fixture
 def stub_steps(monkeypatch):
-    """Ghim 4 bước của pipeline về hàm khung, dù ``pipeline.py`` đang import hàm nào."""
+    """Ghim 4 bước của pipeline về hàm giả, dù ``pipeline.py`` đang import hàm nào."""
+    fakes = {
+        "simulate": stubs.simulate,
+        "detect": stubs.detect,
+        "track": _fake_track,
+        "assess": stubs.assess,
+    }
     for name in STEPS:
-        monkeypatch.setattr(pipeline, name, getattr(stubs, name))
+        monkeypatch.setattr(pipeline, name, fakes[name])
 
 
 def test_simulate_stub_shape_and_dtype_follow_config(small_cfg):

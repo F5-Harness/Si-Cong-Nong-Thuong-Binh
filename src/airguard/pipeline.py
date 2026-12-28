@@ -14,7 +14,8 @@ import numpy as np
 from airguard.channel.simulate import simulate
 from airguard.dsp.detect import detect
 from airguard.io.config import cpi_duration_s, num_cpis
-from airguard.stubs import assess, track
+from airguard.stubs import assess
+from airguard.tracker.ekf import track
 from airguard.types import Alert, Detection, Track
 
 

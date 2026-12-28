@@ -1,4 +1,8 @@
-"""Định vị và bám mục tiêu: Gauss-Newton, EKF, ghép cặp Hungarian.
+"""3D target localization (Gauss-Newton) and 6D EKF tracker module (#83).
 
-Phụ trách: @PasserineVKK.
+Owner: @PasserineVKK.
 """
+
+from airguard.tracker.ekf import localize_3d, measurement_model, track
+
+__all__ = ["localize_3d", "measurement_model", "track"]
