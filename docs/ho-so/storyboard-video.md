@@ -80,8 +80,8 @@ Màn Phát lại không có cảnh riêng; dùng để tua tới đúng thời �
 
 **Phương án dự phòng.** Mốc chốt: **tối 28/12** (V2 đã đồng ý). Tới lúc đó hành lang cất hạ cánh hoặc màn Tín hiệu chưa chạy thì dùng phương án dưới đây, để còn ngày 29/12 chuẩn bị và 30/12 quay.
 
-- Cảnh 6 chỉ cần hành lang dạng đa giác phẳng: app vẽ được khi dữ liệu có vùng này (chờ #84), chưa cần khối 3D. Chưa có dữ liệu thì dùng hình động tự làm, ghi chữ "minh họa".
-- Cảnh 3: chuẩn bị ngay hai ảnh Range-Doppler trước và sau SVD xuất từ Python, vì màn Tín hiệu còn ở PR nháp #89 và việc xuất bản đồ từ pipeline (#71) chưa xếp lịch.
+- Cảnh 6 chỉ cần hành lang dạng đa giác phẳng, chưa cần khối 3D. Khuyên đã chạy thử S1 thật với app: vẽ được hai hành lang và lên đủ 3 mức (kết quả ở PR #89). Phần cảnh báo (#84, PR #99) còn chờ merge. Chưa có dữ liệu thì dùng hình động tự làm, ghi chữ "minh họa".
+- Cảnh 3: màn Tín hiệu đã có trên `dev` (#89), quay thẳng trên app. Hai ảnh Range-Doppler trước và sau SVD xuất từ Python chỉ để dự phòng, khi dữ liệu thật chưa có bản đồ.
 - Phải quay cảnh 4–6 bằng mock: ghi rõ trên hình là dữ liệu giả và sửa lời cả ba cảnh. Mock chỉ có một lớp vùng: Cảnh báo hiện khi UAV còn ở ngoài, cách vùng không quá 250 m; vào vùng là Khẩn ngay.
 - Số liệu chưa có: bỏ cảnh 7, video còn 2 phút 20 giây, vẫn đủ 2 phút.
 
@@ -95,7 +95,7 @@ Màn Phát lại không có cảnh riêng; dùng để tua tới đúng thời �
 
 ## Cần chốt
 
-- [ ] Điều kiện 3 mức cảnh báo. Storyboard đang theo đề xuất của Khuyên ở PR #43: Theo dõi (ngoài vùng cấm bay), Cảnh báo (trong vùng cấm bay), Khẩn (trong hoặc sắp vào hành lang)
+- [x] Điều kiện 3 mức cảnh báo, theo [persona-flow.md](../ux/persona-flow.md) đã merge (#43): Theo dõi (ngoài vùng cấm bay), Cảnh báo (trong vùng cấm bay), Khẩn (trong hoặc sắp vào hành lang)
 - [x] V2: đồng ý chuẩn bị ảnh Python cho cảnh 3 và mốc chốt phương án dự phòng tối 28/12
-- [ ] V1: kịch bản để quay cảnh 4–6, bắt đầu ngoài ranh giới sân bay rồi đi vào hành lang (#59). S1 mới ở PR #93 đáp ứng được: vào vùng cấm ở 12,5 giây, vào hành lang giả định ở 29,5 giây. Còn chờ #93 merge và kích thước hành lang ở #84
+- [ ] V1: kịch bản để quay cảnh 4–6, bắt đầu ngoài ranh giới sân bay rồi đi vào hành lang (#59). S1 mới đã có trên `dev` (#93). Trong lần chạy thử S1 của Khuyên (PR #89), app lên Cảnh báo ở 0:12 và Khẩn ở 0:24. Còn chờ phần cảnh báo ở #84 merge
 - [ ] Ai thu giọng, ai dựng video
