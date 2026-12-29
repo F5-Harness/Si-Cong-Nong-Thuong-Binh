@@ -2,11 +2,34 @@
 
 PoC phát hiện và theo dõi mục tiêu bay bằng tín hiệu 5G, cảnh báo khi mục tiêu đi vào vùng cấm quanh sân bay Tân Sơn Nhất.
 
-Pipeline: `channel` (sinh kênh H[k, m]) → `dsp` (SVD, Range-Doppler, CFAR) → `tracker` (Gauss-Newton, EKF, Hungarian) → `geofence` (vùng cấm, mức cảnh báo) → `app` (Streamlit).
+Pipeline: `channel` (sinh kênh H[k, m]) → `dsp` (SVD, Range-Doppler, CFAR) → `tracker` (Gauss-Newton, EKF, Hungarian) → `geofence` (vùng cấm, mức cảnh báo) → giao diện (`frontend/`, React; `app/` là bản Streamlit dự phòng).
+
+## Hiện trạng
+
+- **Giao diện React** (`frontend/`) có hai màn chạy được: **Giám sát** (bản đồ vùng cấm, mục tiêu, mức cảnh báo, phát lại bản ghi) và **Tín hiệu** (bản đồ Range-Doppler trước và sau khử nhiễu SVD, kèm phát hiện).
+- **Dữ liệu trên giao diện là dữ liệu mô phỏng tổng hợp (mock)** do `airguard.io.mock` sinh theo [hợp đồng dữ liệu](docs/data-contract.md), kể cả bản đồ Range-Doppler. Mock không chạy qua `channel` hay `dsp`, nên số trên giao diện không phải kết quả đo của thuật toán.
+- **Mô-đun đã có code thật:** bộ sinh kênh (`channel`), bản đồ Range-Doppler (`dsp.range_doppler`), GeoJSON vùng cấm Tân Sơn Nhất và đổi tọa độ (`data/geo/`, `geofence.coordinates`).
+- **Chưa có:** phát hiện, bám và cảnh báo thật (`dsp.detect`, `tracker`, `geofence.assess`). `pipeline.py` vẫn dùng hàm giả trong `stubs.py`, và `python -m airguard` hiện chỉ in cấu hình đã gộp của kịch bản.
+- **Giao diện Streamlit** (`app/`) mới là bản khung dự phòng.
+
+## Chạy bản demo
+
+Cần [uv](https://docs.astral.sh/uv/getting-started/installation/) (tự tải Python 3.11) và Node.js (phiên bản ở [frontend/README.md](frontend/README.md#cần-có)). Chạy trong Git Bash, hoặc terminal Linux/macOS, ở thư mục gốc repo. `git clone` lấy nhánh mặc định `main`, là bản phát hành; bản nộp gắn tag `v1.0`.
+
+```bash
+git clone https://github.com/F5-Harness/Si-Cong-Nong-Thuong-Binh.git
+cd Si-Cong-Nong-Thuong-Binh
+uv sync --all-groups
+npm --prefix frontend ci
+uv run python -m airguard.io.mock --out frontend/public/data/mock   # sinh dữ liệu mô phỏng
+npm --prefix frontend run dev                                       # mở địa chỉ Vite in ra, mặc định http://localhost:5173
+```
+
+Không có uv: chạy hai lệnh `npm`, rồi mở `http://localhost:5173/?fixture=30`. Dữ liệu khi đó được sinh ngay trong trình duyệt; màn Tín hiệu cần bản đồ Range-Doppler của mock nên không xem được. Tham số khác: [frontend/README.md](frontend/README.md).
 
 ## Bắt đầu nhanh
 
-Cần cài [uv](https://docs.astral.sh/uv/getting-started/installation/) và `make`. uv tự tải Python 3.11 nên không cần cài Python riêng.
+Cho người làm trên mã nguồn. Cần cài [uv](https://docs.astral.sh/uv/getting-started/installation/) và `make`. uv tự tải Python 3.11 nên không cần cài Python riêng. Lệnh của giao diện React: [frontend/README.md](frontend/README.md).
 
 ```bash
 git clone https://github.com/F5-Harness/Si-Cong-Nong-Thuong-Binh.git
@@ -14,8 +37,8 @@ cd Si-Cong-Nong-Thuong-Binh
 git switch dev    # làm việc trên dev; main chỉ nhận bản phát hành
 make setup        # cài Python 3.11, thư viện theo uv.lock và git hook pre-commit
 make test         # chạy pytest
-make run          # chạy pipeline với kịch bản S1, seed 7
-make app          # mở giao diện Streamlit tại http://localhost:8501
+make run          # chạy pipeline với kịch bản S1, seed 7 (hiện chỉ in cấu hình, xem Hiện trạng)
+make app          # mở bản Streamlit dự phòng tại http://localhost:8501
 ```
 
 | Lệnh | Việc nó làm | Lệnh tương đương nếu không có `make` |
@@ -28,7 +51,7 @@ make app          # mở giao diện Streamlit tại http://localhost:8501
 | `make fmt` | Tự sửa lỗi lint và định dạng code | `uv run ruff check --fix .` rồi `uv run ruff format .` |
 | `make run SCENARIO=S2 SEED=1` | Chạy một kịch bản | `uv run python -m airguard --scenario S2 --seed 1` |
 | `make mock` | Sinh mock run cho giao diện vào `results/mock/` ([docs/data-contract.md](docs/data-contract.md)) | `uv run python -m airguard.io.mock` |
-| `make app` | Chạy Streamlit | `uv run --group app streamlit run app/streamlit_app.py` |
+| `make app` | Chạy bản Streamlit dự phòng (bản khung) | `uv run --group app streamlit run app/streamlit_app.py` |
 
 **Windows:** cài `make` bằng `winget install ezwinports.make` (mở lại terminal sau khi cài), hoặc dùng cột lệnh tương đương ở trên. Nên chạy lệnh trong Git Bash.
 
