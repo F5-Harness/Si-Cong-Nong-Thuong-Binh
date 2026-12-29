@@ -1,4 +1,6 @@
-"""Signal processing: SVD clutter removal, 2D Range-Doppler, and CFAR detection.
+"""Signal processing: 2D Range-Doppler.
+
+SVD clutter removal and CFAR detection are not merged yet (PR #97).
 
 Owner: @PasserineVKK.
 """
