@@ -44,6 +44,7 @@ test('canh_bao được phép đi kèm distance_m = 0', () => {
 
 test.each([
   ['schema_version 1', (f: any) => (f.meta.schema_version = 1), /schema_version/],
+  ['schema_version 2 (trước #71)', (f: any) => (f.meta.schema_version = 2), /schema_version/],
   ['thiếu cột', (f: any) => delete f.tracks[0].x, /tracks\.json[\s\S]*x/],
   ['sai kiểu', (f: any) => (f.tracks[0].x = '1'), /tracks\.json/],
   ['mức cảnh báo lạ', (f: any) => (f.alerts[0].level = 'danger'), /alerts\.json/],

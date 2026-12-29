@@ -8,6 +8,7 @@ Dữ liệu đi giữa Python và giao diện: tệp nào, cột nào, đơn v�
 - Tọa độ ENU (đông `x`, bắc `y`, lên `z`) tính bằng m, gốc ở mặt đất ngay dưới gNB. Lat/lon của gốc nằm trong `meta.origin`. Trên deck.gl, vẽ thẳng bằng `coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS` và `coordinateOrigin: [lon_deg, lat_deg]`, không cần tự đổi tọa độ.
 - `cpi` đếm từ 0. Trạng thái (truth, track, alert) lấy ở **cuối** CPI: `t = (cpi + 1) * meta.cpi_s`.
 - Phát hiện và bản đồ Range-Doppler đo trên cả CPI, thời điểm tham chiếu ở **giữa** CPI: `t = (cpi + 0.5) * meta.cpi_s`. So phát hiện với `truth.json` thì tính hình học đúng tại thời điểm này, không dùng dòng truth cùng `cpi` (lệch nửa CPI; trong mock, `r_bi` lệch tới khoảng 2 m).
+- Cột hoặc tệp **tùy chọn**: không có thì không ghi khóa, không có tệp. Không dùng `null`.
 - Mức cảnh báo, tăng dần: `theo_doi`, `canh_bao`, `khan`. Giao diện tự đặt tên hiển thị, ví dụ `khan` → `danger`. Python quyết định mức; giao diện không tự tính lại.
 
 ## Thư mục một lần chạy
@@ -19,6 +20,7 @@ Mỗi lần chạy là một thư mục chứa các tệp JSON (UTF-8, không c�
 | `meta.json` | Thông tin lần chạy, hình học, vùng cấm |
 | `truth.json` | Quỹ đạo thật của từng mục tiêu |
 | `detections.json` | Phát hiện trên bản đồ Range-Doppler (`Detection`) |
+| `detections_raw.json` | Tùy chọn. Phát hiện trên cùng kênh H nhưng bỏ bước khử nhiễu tĩnh, cùng cột với `detections.json` |
 | `tracks.json` | Trạng thái track (`Track`) |
 | `alerts.json` | Mức cảnh báo của từng track ở từng CPI (`Alert`) |
 | `rd_raw.json`, `rd_svd.json` | Bản đồ Range-Doppler trước và sau khử nhiễu tĩnh bằng SVD, chỉ ở vài CPI mẫu |
@@ -27,7 +29,7 @@ Mỗi lần chạy là một thư mục chứa các tệp JSON (UTF-8, không c�
 
 | Khóa | Kiểu | Ý nghĩa |
 |---|---|---|
-| `schema_version` | int | Phiên bản hợp đồng, hiện là `2` (xem [Lịch sử phiên bản](#lịch-sử-phiên-bản)) |
+| `schema_version` | int | Phiên bản hợp đồng, hiện là `3` (xem [Lịch sử phiên bản](#lịch-sử-phiên-bản)) |
 | `mock` | bool | `true`: dữ liệu giả lập để dựng giao diện, không phải kết quả thuật toán |
 | `run_id`, `scenario_id`, `scenario_name` | str | Mã lần chạy, mã và tên kịch bản |
 | `seed` | int | Seed đã dùng |
@@ -39,7 +41,7 @@ Mỗi lần chạy là một thư mục chứa các tệp JSON (UTF-8, không c�
 | `zones` | list `{id, name, polygon_m, kind?}` | Vùng cấm, ít nhất một vùng; `polygon_m` là đa giác khép kín `[[x, y], ...]` (m, ENU). `kind` tùy chọn: `no_fly` (vùng cấm bay) hoặc `corridor` (hành lang cất hạ cánh, khối 3D); không có `kind` là vùng một lớp như mock. Tham số 3D của hành lang (trần, mặt dốc) do geofence thêm vào hợp đồng khi làm logic cảnh báo 3D |
 | `alert_levels` | list str | Các mức cảnh báo theo thứ tự tăng dần |
 | `warn_distance_m` | float | Với vùng một lớp: ngoài vùng và cách vùng ≤ mức này thì `canh_bao` |
-| `files` | `{tên: tệp}` | Các tệp bảng của lần chạy |
+| `files` | `{tên: tệp}` | Các tệp bảng của lần chạy. Tệp tùy chọn chỉ có tên ở đây khi lần chạy ghi ra tệp đó |
 
 ### `truth.json`
 
@@ -66,6 +68,10 @@ Chỉ có dòng khi mục tiêu được phát hiện. Một CPI có thể khôn
 | `theta` | float | Góc tới tại gNB (rad), trong [−π/2, π/2]; 0 là hướng vuông góc với dãy anten |
 | `power_db` | float | Công suất đỉnh (dB) so với mức nhiễu nền trung bình của chính bản đồ Range-Doppler chứa phát hiện, sau tích lũy FFT: tức SNR của đỉnh |
 
+### `detections_raw.json` (tùy chọn)
+
+Cùng cột và cùng quy ước với `detections.json`. Phát hiện lấy từ **cùng** kênh H của **cùng** lần chạy, chỉ khác là bỏ bước khử nhiễu tĩnh; mọi tham số khác của `dsp` giữ nguyên. Dùng cho màn Tín hiệu khi tắt SVD và thí nghiệm loại trừ E2. Không có tệp nghĩa là lần chạy không ghi; khi đó giao diện báo chưa có phát hiện trước SVD, không tự tính.
+
 ### `tracks.json` (`Track`)
 
 Vòng đời track (#60):
@@ -81,6 +87,9 @@ Vòng đời track (#60):
 | `cpi` | int | Chỉ số CPI |
 | `x`, `y`, `z` | float | Vị trí ước lượng ENU (m) |
 | `vx`, `vy`, `vz` | float | Vận tốc ước lượng ENU (m/s) |
+| `cov` | list 6 × 6 float, tùy chọn | Ma trận hiệp phương sai của trạng thái `[x, y, z, vx, vy, vz]` ở cuối CPI, cùng thời điểm với `x`…`vz`, theo đúng thứ tự đó (xem dưới) |
+
+`cov[i][j]` là hiệp phương sai giữa thành phần thứ `i` và thứ `j` của `[x, y, z, vx, vy, vz]`, hệ ENU. Đơn vị: m² ở khối vị trí, m²/s ở khối chéo, (m/s)² ở khối vận tốc. Ma trận phải đối xứng đúng tuyệt đối (`cov[i][j] == cov[j][i]`, không có ngưỡng sai số: tracker đối xứng hóa `(P + Pᵀ) / 2` trước khi ghi) và xác định dương. Tracker lọc ở thời điểm khác (ví dụ giữa CPI) thì truyền cả trạng thái lẫn `P` sang cuối CPI trước khi ghi. Tracker EKF phải ghi `cov` cho mọi dòng, để `eval` tính NEES `eᵀ · cov⁻¹ · e` với `e` là trạng thái ước lượng trừ dòng `truth.json` cùng `cpi` của mục tiêu đã ghép (Đề cương mục 8.3). Mock và stub không có `cov`; `eval` gặp lần chạy không có `cov` thì báo lỗi rõ khi được yêu cầu tính NEES, không tự bỏ qua.
 
 ### `alerts.json` (`Alert`)
 
@@ -102,6 +111,8 @@ Mỗi dòng của `tracks.json` có đúng một dòng ở đây, cùng `(cpi, t
 ### `rd_raw.json`, `rd_svd.json`
 
 Mảng các bản đồ, mỗi bản đồ ứng với một cặp (CPI, UE).
+
+Trong lần chạy pipeline (không phải mock), hai bản đồ của cùng (CPI, UE) tính từ cùng kênh H mà `detections.json` và `detections_raw.json` dùng: `rd_svd` sau khử nhiễu tĩnh với đúng tham số của `detections.json`, `rd_raw` không khử.
 
 | Khóa | Kiểu | Ý nghĩa |
 |---|---|---|
@@ -132,6 +143,8 @@ Mục tiêu thấy được lúc nào thì ghi ở `scenario.targets[].visible_s
 
 Mock dựng phát hiện từ hình học đúng tại giữa CPI cộng nhiễu Gauss (độ lệch chuẩn trong `mock.noise`); track là truth cuối CPI cộng nhiễu; `distance_m` tính từ chính các dòng `tracks.json` đã làm tròn rồi làm tròn tiếp, và `level` tính từ `distance_m` đó, nên `alerts.json` khớp `tracks.json` và khớp chính nó. Mock dùng vùng một lớp (không có `kind`) và không có trễ chuyển mức: `khan` khi và chỉ khi `distance_m = 0`. Đỉnh mục tiêu trên bản đồ là đỉnh Gauss có độ lệch chuẩn `mock.rd.peak_width_bins` ô theo cả hai chiều.
 
+Mock không có cột `cov` và không có `detections_raw.json`.
+
 Vùng cấm và gốc lat/lon trong mock là **tạm**, chờ #11 và #28. Không dùng mock để báo số liệu. Không commit thư mục kết quả (`results/` và `frontend/public/data/` đã nằm trong `.gitignore`). Lệnh ghi đè các tệp trong danh sách bảng nhưng không xóa tệp khác có sẵn trong thư mục: đổi tên bảng thì xóa thư mục cũ trước khi chạy.
 
 ## Lịch sử phiên bản
@@ -140,3 +153,4 @@ Vùng cấm và gốc lat/lon trong mock là **tạm**, chờ #11 và #28. Khôn
 |---|---|
 | 1 | Bản đầu (#17) |
 | 2 | #60: `Alert` thêm `cpi`, `zone_id`, `distance_m`; quy ước vòng đời track; detection, track, alert chỉ có khi mục tiêu được phát hiện. Đọc v1 thì ghép alert với track bằng `t`; v2 ghép bằng `(cpi, track_id)`. #61: `level` không ràng buộc theo `distance_m` (vùng hai lớp); `meta.zones[].kind` tùy chọn |
+| 3 | #71: `tracks.json` thêm cột tùy chọn `cov` (hiệp phương sai 6 × 6, cho NEES); thêm tệp tùy chọn `detections_raw.json` (phát hiện khi bỏ khử nhiễu tĩnh); quy ước trường và tệp tùy chọn không ghi `null`. Nội dung v2 vẫn hợp lệ ở v3 (chỉ thiếu hai mục tùy chọn), nhưng giao diện chỉ nhận đúng `schema_version` 3: sinh lại mock |

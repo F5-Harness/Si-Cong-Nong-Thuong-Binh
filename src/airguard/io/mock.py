@@ -44,7 +44,7 @@ from airguard.io.config import (
 )
 from airguard.types import ALERT_LEVELS, Alert, Detection, Track
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MOCK_CONFIG_NAME = "mock.yaml"
 TABLES = ("truth", "detections", "tracks", "alerts", "rd_raw", "rd_svd")
 FLOAT_DIGITS = 4  # 0,1 mm, 0,1 mm/s, 0,1 mrad: thừa so với sai số đo giả
@@ -248,6 +248,15 @@ def _round_row(row: dict[str, Any]) -> dict[str, Any]:
     return {k: round(v, FLOAT_DIGITS) if isinstance(v, float) else v for k, v in row.items()}
 
 
+def _contract_row(obj: Detection | Track | Alert) -> dict[str, Any]:
+    """Một dòng bảng từ kiểu hợp đồng: làm tròn số thực, bỏ trường tùy chọn đang ``None``.
+
+    Kiểu hợp đồng không nhận ``None`` ở trường bắt buộc, nên chỉ trường tùy chọn (như
+    ``Track.cov``) bị bỏ: hợp đồng quy định không có thì không ghi khóa.
+    """
+    return _round_row({k: v for k, v in asdict(obj).items() if v is not None})
+
+
 def build_mock_run(cfg: dict[str, Any], seed: int) -> dict[str, Any]:
     """Tạo nội dung các tệp mock run (đã sẵn để ghi JSON), khóa là tên tệp không đuôi.
 
@@ -310,7 +319,7 @@ def build_mock_run(cfg: dict[str, Any], seed: int) -> dict[str, Any]:
         Track(track_id=track_id, cpi=i, **_state(est_pos[i, p], est_vel[i, p]))
         for i, track_id, p in track_keys
     ]
-    track_rows = [_round_row(asdict(tr)) for tr in tracks]
+    track_rows = [_contract_row(tr) for tr in tracks]
 
     # Khoảng cách tính từ đúng các dòng sẽ ghi vào tracks.json, rồi làm tròn; mức tính từ
     # khoảng cách đã làm tròn. Nhờ vậy alerts.json khớp tracks.json và khớp chính nó.
@@ -334,9 +343,9 @@ def build_mock_run(cfg: dict[str, Any], seed: int) -> dict[str, Any]:
     return {
         "meta": _meta(cfg, seed, cpi_s, n_cpi),
         "truth": truth,
-        "detections": [_round_row(asdict(d)) for d in detections],
+        "detections": [_contract_row(d) for d in detections],
         "tracks": track_rows,
-        "alerts": [_round_row(asdict(a)) for a in alerts],
+        "alerts": [_contract_row(a) for a in alerts],
         "rd_raw": rd_raw,
         "rd_svd": rd_svd,
     }
