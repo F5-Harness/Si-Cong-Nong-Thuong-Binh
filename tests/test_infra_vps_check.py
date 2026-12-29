@@ -3,12 +3,13 @@
 check.sh chạy thật trên VPS Ubuntu 24.04 với quyền root. Ở đây mỗi lệnh nó gọi (sshd, ufw, ss,
 systemctl, sudo...) được thay bằng một script in output mẫu theo định dạng của Ubuntu 24.04, và
 các đường dẫn tuyệt đối được chuyển vào ``tmp_path``. Test chỉ kiểm logic đọc output, không kiểm
-một máy thật. Cần ``bash``: Linux có sẵn, Windows dùng Git Bash.
+một máy thật. Cần ``bash``: Linux có sẵn, Windows dùng bash của Git for Windows (xem ``find_bash``).
 """
 
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -125,9 +126,13 @@ class FakeVps:
         self._write(self.root / "etc/ssh" / relpath, text)
 
     def run(self, *ports: str, **env: str) -> subprocess.CompletedProcess[str]:
+        # Lệnh giả đứng đầu PATH. Ngay sau là thư mục của bash đang dùng, để shebang
+        # "#!/usr/bin/env bash" của lệnh giả gọi đúng bash này: PATH của PowerShell có
+        # System32\bash.exe (WSL) mà không có Git\usr\bin.
+        path = os.pathsep.join([str(self.bin_dir), str(Path(self.bash).parent), os.environ["PATH"]])
         full_env = {
             **os.environ,
-            "PATH": f"{self.bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "PATH": path,
             "FAKE": self.fake_dir.as_posix(),
             **env,
         }
@@ -142,12 +147,33 @@ class FakeVps:
         )
 
 
+def find_bash() -> str:
+    """Đường dẫn bash để chạy check.sh.
+
+    Linux, macOS: ``bash`` trong PATH. Windows: ``usr/bin/bash.exe`` của Git for Windows, dò lên
+    từ chỗ đặt ``git``. Trên Windows không lấy ``bash`` đầu tiên trong PATH: từ PowerShell đó
+    thường là ``System32\\bash.exe`` của WSL, còn ``Git\\bin\\bash.exe`` tự chèn ``/usr/bin`` lên
+    đầu PATH nên lệnh thật (``id``...) thắng lệnh giả của test.
+    """
+    if sys.platform != "win32":
+        bash = shutil.which("bash")
+        if bash is None:
+            pytest.fail("cần bash để chạy check.sh")
+        return bash
+    git = shutil.which("git")
+    if git is None:
+        pytest.fail("cần Git for Windows để chạy check.sh: không thấy git trong PATH")
+    # git.exe nằm ở Git\cmd, Git\bin hoặc Git\mingw64\bin, nên gốc Git cách tối đa 3 cấp.
+    for root in Path(git).resolve().parents[:3]:
+        bash = root / "usr" / "bin" / "bash.exe"
+        if bash.is_file():
+            return str(bash)
+    pytest.fail(f"không thấy usr/bin/bash.exe của Git for Windows quanh {git}")
+
+
 @pytest.fixture
 def vps(tmp_path) -> FakeVps:
-    bash = shutil.which("bash")
-    if bash is None:
-        pytest.fail("cần bash để chạy check.sh: Linux có sẵn, Windows cài Git for Windows")
-    return FakeVps(tmp_path, bash)
+    return FakeVps(tmp_path, find_bash())
 
 
 def test_hardened_machine_has_no_fail_or_warn(vps):
