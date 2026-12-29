@@ -32,3 +32,13 @@ test('mất bản đồ nền vẫn ghi nguồn OpenStreetMap; có nền thì đ
   act(() => map.onError({ error: new Error('mất mạng') }))
   expect(getByTestId('nguồn').textContent).toBe('© OpenStreetMap contributors')
 })
+
+test('chú giải màu chỉ liệt kê loại vùng đang có', () => {
+  const run = makeFixture(1)
+  const corridor = { ...run.meta.zones[0], id: 'C', kind: 'corridor' as const }
+  const text = (zones: typeof run.meta.zones) =>
+    render(<MapView run={{ ...run, meta: { ...run.meta, zones } }} />).getByTestId('chú giải').textContent
+  expect(text(run.meta.zones)).not.toContain('Hành lang')
+  cleanup()
+  expect(text([...run.meta.zones, corridor])).toContain('Hành lang cất hạ cánh')
+})

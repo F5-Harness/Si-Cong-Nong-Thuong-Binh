@@ -13,12 +13,13 @@ export function toLonLat({ lon_deg, lat_deg }: Run['meta']['origin']) {
   ]
 }
 
-// Khung kinh vĩ độ bao toàn bộ dữ liệu của lần chạy, chỉ dùng để đặt góc nhìn ban đầu
+// Khung kinh vĩ độ của lần chạy, chỉ dùng để đặt góc nhìn ban đầu. Không tính hành lang: nó kéo
+// dài vài km mỗi đầu, ôm cả thì UAV dồn thành một cụm không đọc được.
 export function lonLatBounds(run: Run): [[number, number], [number, number]] {
   const at = toLonLat(run.meta.origin)
   const points = [
     run.meta.gnb_m,
-    ...run.meta.zones.flatMap((z) => z.polygon_m),
+    ...run.meta.zones.filter((z) => z.kind !== 'corridor').flatMap((z) => z.polygon_m),
     ...run.tracks.flatMap((t) => t.samples.map((s) => [s.x_m, s.y_m])),
   ]
   const xs = points.map((p) => p[0])

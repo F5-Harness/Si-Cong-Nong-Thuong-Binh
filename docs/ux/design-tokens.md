@@ -30,6 +30,10 @@ Mỗi mức khác nhau ở cả chữ, hình và màu. Hiển thị bằng compo
 
 Tương phản chữ phải từ 4.5:1. `frontend/src/tokens.test.ts` kiểm tra mọi cặp màu chữ/nền; thêm cặp mới thì thêm vào test.
 
+## Màu vùng trên bản đồ
+
+Tô theo mức mà vùng gây ra: vùng cấm bay dùng màu `warning` (vàng), hành lang cất hạ cánh dùng màu `danger` (đỏ). Bản đồ có chú giải vì hai màu này trùng màu mức cảnh báo.
+
 ## Chữ
 
 * Be Vietnam Pro cho toàn giao diện; JetBrains Mono cho số đo (`font-mono`). Font đóng gói cùng app, không tải từ mạng.

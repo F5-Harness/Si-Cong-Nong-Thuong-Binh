@@ -1,6 +1,8 @@
 import type { Layer } from '@deck.gl/core'
 import { LineLayer, PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { LEVEL_INFO } from '../components/levels'
+import { meters as formatMeters } from '../features/format'
+import { airportGround, airportSolids, runSolids, type Airport } from './airport'
 import { CLUSTER_RADIUS_PX, RING_RADII_M } from '../config'
 import type { Meta, Run } from '../data/schema'
 import { formatClock, type Point, type TrackState } from '../data/select'
@@ -15,6 +17,9 @@ export function buildLayers(
   zoom: number | null,
   onExpand: (cluster: Cluster) => void,
   tilted: boolean,
+  airport: Airport | null = null,
+  showCorridor = false,
+  warmUp = false,
 ): Layer[] {
   const { lon_deg, lat_deg } = run.meta.origin
   // Toạ độ mục tiêu là mét ENU quanh origin, không cần đổi sang kinh vĩ độ
@@ -31,15 +36,34 @@ export function buildLayers(
     (s) => s.id === selectedId || s.current.level === 'danger' || s.lost,
   )
 
+  // tô theo mức mà vùng gây ra (docs/ux/design-tokens.md): cấm bay → Cảnh báo, hành lang → Khẩn
+  const zoneColor = (z: Meta['zones'][number]) =>
+    tokenRgb(z.kind === 'corridor' ? 'danger' : 'warning')
+  const onTop = { depthCompare: 'always' as const } // dấu và nhãn UAV không bị khối 3D che
+
   const zones = new PolygonLayer<Meta['zones'][number]>({
     ...meters,
     id: 'zones',
     data: run.meta.zones,
     getPolygon: (z) => z.polygon_m,
-    getFillColor: [...tokenRgb('danger'), 36],
-    getLineColor: tokenRgb('danger'),
-    getLineWidth: 2,
+    // hành lang chiếm diện tích lớn: mặc định chỉ viền mờ để không át UAV
+    // khi nghiêng thì vùng cấm chỉ giữ viền: mảng đỏ làm mặt đất ngả nâu
+    getFillColor: (z) => {
+      if (z.kind !== 'corridor') return [...zoneColor(z), tilted ? 0 : 36]
+      return [...zoneColor(z), showCorridor ? (tilted ? 8 : 20) : 0]
+    },
+    getLineColor: (z) => {
+      if (z.kind !== 'corridor') return [...zoneColor(z), tilted ? 120 : 255]
+      return [...zoneColor(z), showCorridor ? (tilted ? 45 : 255) : 60]
+    },
+    getLineWidth: (z) => (z.kind === 'corridor' && !showCorridor ? 1 : 2),
     lineWidthUnits: 'pixels',
+    parameters: onTop,
+    updateTriggers: {
+      getFillColor: [tilted, showCorridor],
+      getLineColor: [tilted, showCorridor],
+      getLineWidth: showCorridor,
+    },
   })
 
   const trails = new PathLayer<TrackState>({
@@ -48,12 +72,14 @@ export function buildLayers(
     data: singles.filter((s) => s.trail.length > 1),
     getPath: (s) => s.trail,
     getColor: (s) => [...tokenRgb(s.current.level), s.id === selectedId ? 255 : 90],
-    getWidth: (s) => (s.id === selectedId ? 4 : 2),
+    // góc 3D: vệt quay mặt về camera để không vỡ thành mảnh khi lại gần
+    getWidth: (s) => (s.id === selectedId ? (tilted ? 3 : 4) : tilted ? 1.5 : 2),
+    billboard: tilted,
     widthUnits: 'pixels',
     // vị trí có nhiễu: khớp nối bo tròn để không thành gai nhọn, không làm mượt số liệu
     jointRounded: true,
     capRounded: true,
-    updateTriggers: { getColor: selectedId, getWidth: selectedId },
+    updateTriggers: { getColor: selectedId, getWidth: [selectedId, tilted] },
   })
 
   // chỉ hiện khi nghiêng: bóng trên mặt đất và đường gióng lên UAV, độ cao đúng tỉ lệ
@@ -76,6 +102,7 @@ export function buildLayers(
   const dropLines = new LineLayer<TrackState>({
     ...meters,
     id: 'drop-lines',
+    parameters: onTop,
     visible: tilted,
     data: singles,
     getSourcePosition: ground,
@@ -88,10 +115,12 @@ export function buildLayers(
   const halo = new ScatterplotLayer<TrackState>({
     ...meters,
     id: 'selected',
+    parameters: onTop,
     data: selected,
     getPosition: (s) => s.position,
-    getRadius: 20,
+    getRadius: tilted ? 24 : 20,
     radiusUnits: 'pixels',
+    billboard: tilted,
     filled: false,
     stroked: true,
     getLineColor: tokenRgb('accent'),
@@ -103,27 +132,40 @@ export function buildLayers(
   const markers = new TextLayer<TrackState>({
     ...meters,
     id: 'uavs',
+    parameters: onTop,
     data: singles,
     getPosition: (s) => s.position,
     getText: (s) => LEVEL_INFO[s.current.level].symbol,
     getColor: (s) => [...tokenRgb(s.current.level), s.lost ? 110 : 255],
-    getSize: (s) => (s.id === selectedId ? 30 : 22),
+    // góc 3D: dấu to và có viền tối để không chìm vào sân bay
+    getSize: (s) => (s.id === selectedId ? (tilted ? 40 : 30) : tilted ? 30 : 22),
+    fontSettings: tilted ? { sdf: true, fontSize: 96, buffer: 12, radius: 16 } : {},
+    outlineWidth: tilted ? 6 : 0,
+    outlineColor: [...tokenRgb('canvas'), 255],
     characterSet: Object.values(LEVEL_INFO).map((v) => v.symbol),
     pickable: true,
     onClick: ({ object }) => object && onSelect(object.id),
-    updateTriggers: { getSize: selectedId },
+    updateTriggers: { getSize: [selectedId, tilted] },
   })
 
+  // góc 3D: nhãn ghi thêm độ cao; một dòng để không che cảnh
+  const labelText = (s: TrackState) => {
+    if (s.lost) return `${s.id} · mất dấu từ ${formatClock(s.seen_s)}`
+    return tilted ? `${s.id} · cao ${formatMeters(s.position[2])}` : s.id
+  }
   const labels = new TextLayer<TrackState>({
     ...meters,
     id: 'labels',
-    data: labelled,
+    parameters: onTop,
+    // nhãn mất dấu hay đè lên nhãn khác trong 3D: chỉ giữ khi đang chọn
+    data: tilted ? labelled.filter((s) => !s.lost || s.id === selectedId) : labelled,
     getPosition: (s) => s.position,
-    getText: (s) =>
-      s.lost ? `${s.id} · mất dấu từ ${formatClock(s.seen_s)}` : s.id,
+    getText: labelText,
     getColor: tokenRgb('ink'),
-    getSize: 13,
-    getPixelOffset: [0, 24],
+    getSize: tilted ? 15 : 13,
+    getPixelOffset: tilted ? [0, 22] : [0, 24],
+    getAlignmentBaseline: tilted ? 'top' : 'center',
+    updateTriggers: { getText: tilted },
     fontFamily: 'Be Vietnam Pro, sans-serif',
     fontWeight: 700,
     characterSet: 'auto',
@@ -147,11 +189,12 @@ export function buildLayers(
     getLineColor: [...tokenRgb('accent'), 45],
     getLineWidth: 1,
     lineWidthUnits: 'pixels',
+    parameters: onTop,
   })
   const ringLabels = new TextLayer<{ text: string; y: number }>({
     ...meters,
     id: 'ring-labels',
-    visible: showRings,
+    visible: showRings && !tilted, // nhãn tầm làm rối cảnh 3D
     data: [{ text: 'gNB', y: gy }, ...RING_RADII_M.map((r) => ({ text: `${r} m`, y: gy + r }))],
     getPosition: (d) => [gx, d.y, 0],
     getText: (d) => d.text,
@@ -163,6 +206,7 @@ export function buildLayers(
   const clusterDots = new ScatterplotLayer<Cluster>({
     ...meters,
     id: 'clusters',
+    parameters: onTop,
     data: clusters,
     getPosition: (c) => c.position,
     getRadius: 20,
@@ -178,6 +222,7 @@ export function buildLayers(
   const clusterCounts = new TextLayer<Cluster>({
     ...meters,
     id: 'cluster-counts',
+    parameters: onTop,
     data: clusters,
     getPosition: (c) => c.position,
     getText: (c) => `+${c.ids.length}`,
@@ -187,11 +232,19 @@ export function buildLayers(
     characterSet: 'auto',
   })
 
+  // vẽ vô hình một lượt lúc mới tải để trình duyệt dựng sẵn shader, lần bấm 3D đầu đỡ đứng hình
+  const scene = { visible: tilted || warmUp, opacity: tilted ? 1 : 0 }
   // dấu UAV vẽ sau nhãn để nhãn của mục tiêu khác không che mất mức cảnh báo
+  // sân bay 3D chỉ hiện khi nghiêng; góc nhìn phẳng giữ nguyên
   return [
+    ...(airport ? airportGround(airport).map((l) => l.clone(scene)) : []),
     rings,
     ringLabels,
     zones,
+    ...(airport ? airportSolids(airport).map((l) => l.clone(scene)) : []),
+    ...(tilted
+      ? runSolids(run.meta, meters, showCorridor, selected.find((s) => !s.lost)?.position ?? null)
+      : []),
     shadows,
     dropLines,
     trails,

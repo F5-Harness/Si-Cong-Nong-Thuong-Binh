@@ -25,7 +25,7 @@ export function Actions({ target, states }: { target: TrackState; states: TrackS
       <p className="font-bold">
         Đề xuất cho {id}: {ADVICE[current.level]}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2.5">
+      <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
           className={PRIMARY}

@@ -2,7 +2,7 @@ import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox'
 import { setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AttributionControl,
   Map as MapGL,
@@ -11,12 +11,16 @@ import {
   type MapInstance,
 } from 'react-map-gl/maplibre'
 import { LEVEL_INFO } from '../components/levels'
-import { MAP_TILT_DEG, RING_RADII_M } from '../config'
+import { BUTTON } from '../features/format'
+import { AIRPORT_WARM_UP_MS, MAP_MAX_PITCH_DEG, MAP_TILT_DEG } from '../config'
+import type { Airport } from './airport'
+import { useAirportCamera } from './useAirportCamera'
+import { useTiltedBasemap } from './useTiltedBasemap'
+import { sceneLighting } from './lighting'
 import type { Run } from '../data/schema'
 import type { TrackState } from '../data/select'
 import { useRunStore } from '../data/store'
 import { useTrackStates } from '../features/useTrackStates'
-import { metersPerPixel, ringsVisible } from './cluster'
 import { tokenHex } from './colors'
 import { buildLayers } from './layers'
 import { lonLatBounds, toLonLat } from './view'
@@ -25,6 +29,8 @@ import { lonLatBounds, toLonLat } from './view'
 const BASEMAP_URL = 'https://tiles.openfreemap.org/styles/dark'
 // Ranh giới sân bay lấy từ OpenStreetMap (ODbL), nên mất nền vẫn phải ghi nguồn
 const OSM_CREDIT = '© OpenStreetMap contributors'
+const AIRPORT_NOTE = 'Sân bay 3D và đường tín hiệu: minh họa (© OpenStreetMap)'
+const TOGGLE = `${BUTTON} backdrop-blur aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent bg-surface/90`
 
 // MapLibre 6 không tự tìm được worker khi đóng gói bằng Vite
 setWorkerUrl(workerUrl)
@@ -44,12 +50,39 @@ function DeckOverlay(props: MapboxOverlayProps) {
 export function MapView({ run }: { run: Run }) {
   const selectedId = useRunStore((s) => s.selectedId)
   const select = useRunStore((s) => s.select)
+  const presenting = useRunStore((s) => s.presenting)
+  const setPresenting = useRunStore((s) => s.setPresenting)
   const [offline, setOffline] = useState(false)
   const styled = useRef(false)
   const [map, setMap] = useState<MapInstance | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
   const [tilted, setTilted] = useState(false) // theo góc thật của bản đồ, kể cả khi kéo chuột
   const states = useTrackStates(run)
+  const [showCorridor, setShowCorridor] = useState(false)
+  const hasCorridor = run.meta.zones.some((z) => z.kind === 'corridor')
+  // bay vào vùng có UAV và trạm, không tính vùng cấm rộng cả sân bay
+  const camera = useAirportCamera(
+    map,
+    lonLatBounds({ ...run, meta: { ...run.meta, zones: [] } }),
+    panelPadding,
+  )
+  const [airport, setAirport] = useState<Airport | null>(null)
+  useTiltedBasemap(map, tilted)
+  // tải sân bay ngay khi bản đồ sẵn sàng, để lúc bấm 3D mô hình đã có
+  useEffect(() => {
+    if (map)
+      void import('./tsn-airport.json').then((m) => setAirport(m.default as unknown as Airport))
+  }, [map])
+  const [warmUp, setWarmUp] = useState(true)
+  useEffect(() => {
+    if (!airport) return
+    const timer = window.setTimeout(() => setWarmUp(false), AIRPORT_WARM_UP_MS)
+    return () => window.clearTimeout(timer)
+  }, [airport])
+  // về góc phẳng thì trả lại đủ các bảng
+  useEffect(() => {
+    if (!tilted) setPresenting(false)
+  }, [tilted, setPresenting])
   const offlineStyle = useMemo(
     () => ({
       version: 8 as const,
@@ -66,17 +99,20 @@ export function MapView({ run }: { run: Run }) {
   )
 
   const lonLat = toLonLat(run.meta.origin)
-  const [gx, gy] = run.meta.gnb_m
-  const [gnbLon, gnbLat] = lonLat(gx, gy)
-  // đường kính vệt quét trên màn hình, khớp vòng tầm ngoài cùng
-  const { lat_deg } = run.meta.origin
-  const sweep_px =
-    zoom !== null && ringsVisible(zoom, lat_deg) ? (2 * RING_RADII_M.at(-1)!) / metersPerPixel(zoom, lat_deg) : 0
-
   return (
     <>
       <MapGL
+        maxPitch={MAP_MAX_PITCH_DEG}
         onLoad={(e) => {
+          // chân trời khi nghiêng nhiều; góc phẳng không thấy
+          e.target.setSky({
+            'sky-color': tokenHex('canvas'),
+            'horizon-color': tokenHex('line'),
+            'fog-color': tokenHex('surface'),
+            'sky-horizon-blend': 0.9,
+            'horizon-fog-blend': 0.8,
+            'fog-ground-blend': 0.4,
+          })
           setMap(e.target)
           setZoom(e.target.getZoom())
         }}
@@ -97,12 +133,15 @@ export function MapView({ run }: { run: Run }) {
       >
         {/* góc dưới trái để không nằm dưới thanh phát */}
         <AttributionControl
-          key={String(offline)} // chỉ đọc prop lúc tạo
+          key={`${offline}-${tilted}`} // chỉ đọc prop lúc tạo
           position="bottom-left"
           compact={false}
-          customAttribution={offline ? OSM_CREDIT : undefined}
+          customAttribution={
+            [offline && OSM_CREDIT, tilted && AIRPORT_NOTE].filter(Boolean).join(' · ') || undefined
+          }
         />
         <DeckOverlay
+          effects={[sceneLighting]}
           layers={buildLayers(
             run,
             states,
@@ -115,6 +154,9 @@ export function MapView({ run }: { run: Run }) {
                 zoom: (zoom ?? 12) + 1.5,
               }),
             tilted,
+            airport,
+            showCorridor,
+            warmUp,
           )}
           getTooltip={({ object }) => {
             const state = object as Partial<TrackState> | null | undefined
@@ -123,28 +165,6 @@ export function MapView({ run }: { run: Run }) {
               : null
           }}
         />
-        {/* vệt quét chỉ để trang trí; hệ thống không phải radar quay */}
-        {sweep_px > 0 && (
-          // nằm trên mặt đất cùng vòng tầm khi bản đồ nghiêng
-          <Marker
-            longitude={gnbLon}
-            latitude={gnbLat}
-            pitchAlignment="map"
-            rotationAlignment="map"
-            style={{ pointerEvents: 'none' }}
-          >
-            <div
-              aria-hidden="true"
-              className="animate-[spin_6s_linear_infinite] rounded-full motion-reduce:hidden"
-              style={{
-                width: sweep_px,
-                height: sweep_px,
-                background:
-                  'conic-gradient(transparent 0 300deg, color-mix(in srgb, var(--color-accent) 14%, transparent) 360deg)',
-              }}
-            />
-          </Marker>
-        )}
         {/* vòng nhấp nháy là phần tử HTML trên mặt đất, khi nghiêng sẽ lệch khỏi UAV trên cao */}
         {states
           .filter((s) => !tilted && s.current.level === 'danger' && !s.lost)
@@ -165,15 +185,76 @@ export function MapView({ run }: { run: Run }) {
             )
           })}
       </MapGL>
-      <button
-        type="button"
-        aria-pressed={tilted}
-        disabled={!map}
-        onClick={() => map?.easeTo(tilted ? { pitch: 0, bearing: 0 } : { pitch: MAP_TILT_DEG })}
-        className={`absolute top-28 right-8 z-10 min-h-11 rounded-full border border-line px-5 text-sm font-bold disabled:opacity-40 ${tilted ? 'bg-accent text-on-accent' : 'bg-surface'}`}
+      {/* một hàng nút; nút 3D đứng yên ở mép phải khi nút xoay hiện ra */}
+      <div className="absolute top-28 right-8 z-10 flex gap-2">
+        {tilted && (
+          <button
+            type="button"
+            aria-pressed={camera.orbiting}
+            onClick={camera.toggleOrbit}
+            className={TOGGLE}
+          >
+            Xoay quanh sân bay
+          </button>
+        )}
+        <button
+          type="button"
+          aria-pressed={tilted}
+          disabled={!map}
+          onClick={() => (tilted ? camera.leave() : camera.enter(MAP_TILT_DEG))}
+          className={TOGGLE}
+        >
+          Góc nhìn 3D
+        </button>
+      </div>
+      {/* hàng dưới: hàng trên đã sát thẻ cảnh báo */}
+      <div className="absolute top-40 right-8 z-10 flex gap-2">
+        {tilted && (
+          <button
+            type="button"
+            aria-pressed={presenting}
+            onClick={() => {
+              camera.present(!presenting)
+              setPresenting(!presenting)
+            }}
+            className={TOGGLE}
+          >
+            Trình diễn
+          </button>
+        )}
+        {hasCorridor && (
+          <button
+            type="button"
+            aria-pressed={showCorridor}
+            onClick={() => setShowCorridor((on) => !on)}
+            className={TOGGLE}
+          >
+            Hành lang
+          </button>
+        )}
+      </div>
+      {/* chú giải: màu vùng trùng màu mức cảnh báo nên phải nói rõ đây là vùng */}
+      <p
+        data-testid="chú giải"
+        className="absolute top-52 right-8 z-10 flex gap-3 rounded-full border border-line bg-surface/90 px-3 py-0.5 text-xs text-muted"
       >
-        Góc nhìn 3D
-      </button>
+        {run.meta.zones.some((z) => z.kind !== 'corridor') && (
+          <span>
+            <span aria-hidden="true" className="text-warning">
+              ■
+            </span>{' '}
+            Vùng cấm
+          </span>
+        )}
+        {hasCorridor && (
+          <span>
+            <span aria-hidden="true" className="text-danger">
+              ■
+            </span>{' '}
+            Hành lang cất hạ cánh
+          </span>
+        )}
+      </p>
       {offline && (
         <p
           role="status"

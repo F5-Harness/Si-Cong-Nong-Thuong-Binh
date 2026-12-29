@@ -50,3 +50,19 @@
     outline-offset: 2px;
   }
 }
+
+/* Giữ canvas deck.gl (z-index 2 của MapLibre) nằm trong khung bản đồ, không đè lên bảng nổi (#104) */
+.maplibregl-map {
+  isolation: isolate;
+  /* nghiêng nhiều thì nền bản đồ không vẽ tới chân trời: tô khe hở bằng màu chân trời */
+  background: var(--color-line);
+}
+
+/* dòng ghi nguồn mặc định là chữ xám trên nền trắng mờ, trên bản đồ tối đọc không ra */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: var(--color-muted);
+}

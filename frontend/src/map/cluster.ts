@@ -5,7 +5,7 @@ import type { Point, TrackState } from '../data/select'
 export const metersPerPixel = (zoom: number, lat_deg: number) =>
   (78_271.517 * Math.cos((lat_deg * Math.PI) / 180)) / 2 ** zoom
 
-// Vòng tầm và vệt quét chỉ vẽ khi vòng trong cùng đủ rộng, không thì nhãn dồn đè lên mục tiêu
+// Vòng tầm chỉ vẽ khi vòng trong cùng đủ rộng, không thì nhãn dồn đè lên mục tiêu
 export const ringsVisible = (zoom: number, lat_deg: number) =>
   RING_RADII_M[0] / metersPerPixel(zoom, lat_deg) >= 30
 
