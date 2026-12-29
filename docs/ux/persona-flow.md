@@ -100,5 +100,5 @@ Trường hợp cần thể hiện rõ:
 
 ## Cần chốt
 
-- [ ] V2 xác nhận cách hiển thị "Mất dấu" (Tech Lead đã chốt ở PR #43)
+- [x] V2 xác nhận cách hiển thị "Mất dấu" (Tech Lead đã chốt ở PR #43)
 - [ ] Tech Lead duyệt tài liệu
