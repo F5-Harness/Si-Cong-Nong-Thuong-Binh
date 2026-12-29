@@ -6,7 +6,7 @@ SCENARIOS ?= S1 S2 S3 S4
 IMAGE    ?= airguard-poc
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock test cov lint fmt check run mock app docker clean
+.PHONY: help setup lock test cov lint fmt check run mock app web web-test docker clean
 
 help:
 	@echo "make setup   - cai Python 3.11, thu vien (uv.lock) va hook pre-commit"
@@ -21,6 +21,8 @@ help:
 	@echo "make lock    - cap nhat uv.lock sau khi sua pyproject.toml"
 	@echo "make docker  - build va chay app trong Docker"
 	@echo "make clean   - xoa cache va ket qua chay"
+	@echo "make web     - chay giao dien React (Vite), can npm --prefix frontend ci truoc"
+	@echo "make web-test - lint + test + build cua frontend/ nhu job frontend trong CI"
 
 setup:
 	$(UV) sync --all-groups
@@ -54,6 +56,15 @@ mock:
 
 app:
 	$(UV) run --group app streamlit run app/streamlit_app.py
+
+web:
+	npm --prefix frontend run dev
+
+# cùng ba bước với job frontend trong .github/workflows/ci.yml
+web-test:
+	npm --prefix frontend run lint
+	npm --prefix frontend test
+	npm --prefix frontend run build
 
 docker:
 	docker build -t $(IMAGE) .

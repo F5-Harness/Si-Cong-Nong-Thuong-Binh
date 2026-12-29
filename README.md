@@ -22,6 +22,8 @@ make app          # mở giao diện Streamlit tại http://localhost:8501
 |---|---|---|
 | `make setup` | Cài môi trường và hook pre-commit | `uv sync --all-groups` rồi `uv run pre-commit install` |
 | `make test` | Chạy kiểm thử | `uv run pytest` |
+| `make web-test` | Kiểm tra `frontend/` như CI: lint, test, build (cần `npm --prefix frontend ci` trước) | `npm --prefix frontend run lint`, `npm --prefix frontend test`, `npm --prefix frontend run build` |
+| `make web` | Chạy giao diện React ([frontend/README.md](frontend/README.md)) | `npm --prefix frontend run dev` |
 | `make cov` | Kiểm thử kèm báo cáo độ phủ | `uv run pytest --cov --cov-report=term-missing` |
 | `make lint` | Chạy toàn bộ kiểm tra như CI (ruff, tệp lớn, YAML...) | `uv run pre-commit run --all-files` |
 | `make check` | Trước khi mở PR sửa pipeline hay config: lint, test, chạy S1–S4 | Ba lệnh trên, rồi `uv run python -m airguard --scenario S1 --seed 7` cho từng S1..S4 |
