@@ -7,7 +7,7 @@ import { BUTTON, CARD, meters } from '../format'
 import { type Peak, peak } from './model'
 import { RdPlot } from './RdPlot'
 
-const PAGE = 'absolute inset-0 overflow-auto px-8 pt-24 pb-8'
+const PAGE = 'absolute inset-0 overflow-auto px-3 pt-29 pb-6 min-[820px]:pt-21 xl:px-8 xl:pt-24 xl:pb-8'
 const CHIP = `${BUTTON} aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent`
 
 // folder = null khi đang dùng ?fixture: fixture không có bản đồ Range-Doppler
@@ -81,9 +81,9 @@ function SignalView({ run }: { run: SignalRun }) {
     <main className={`${PAGE} flex flex-col gap-4`}>
       <section
         aria-label="Điều khiển"
-        className={`${CARD} mx-auto flex w-full max-w-5xl shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-3`}
+        className={`${CARD} mx-auto flex w-full max-w-5xl shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 lg:gap-x-8 lg:px-5`}
       >
-        <div>
+        <div className="max-lg:min-w-52 max-lg:flex-1">
           <h2 id="svd" className="font-bold">
             Khử nhiễu nền SVD
           </h2>
@@ -91,7 +91,7 @@ function SignalView({ run }: { run: SignalRun }) {
             {svdOn ? 'Đang bật · áp dụng cho kết quả phát hiện' : 'Đang tắt · chỉ xem bản đồ gốc'}
           </p>
         </div>
-        <div role="group" aria-label="Cặp phát-thu" className="flex items-center gap-2 text-sm">
+        <div role="group" aria-label="Cặp phát-thu" className="flex max-lg:order-1 items-center gap-2 text-sm">
           <span>Cặp phát-thu</span>
           {ues.map((id) => (
             <button
@@ -108,7 +108,7 @@ function SignalView({ run }: { run: SignalRun }) {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-sm max-lg:order-1">
           <button
             type="button"
             aria-label="CPI mẫu trước"
@@ -152,7 +152,7 @@ function SignalView({ run }: { run: SignalRun }) {
         </p>
       ) : (
         <>
-          <div className="grid min-h-80 flex-1 gap-4 lg:grid-cols-2">
+          <div className="grid shrink-0 gap-4 lg:min-h-80 lg:flex-1 lg:shrink lg:grid-cols-2">
             <MapCard title="Trước SVD" note="Vệt sáng ở Doppler 0 là nền tĩnh">
               <RdPlot map={frame.raw} name="Bản đồ Range-Doppler trước SVD" />
             </MapCard>
@@ -204,7 +204,7 @@ function SignalView({ run }: { run: SignalRun }) {
                       type="button"
                       aria-pressed={i === selected}
                       onClick={() => setSelected(i)}
-                      className="flex w-full cursor-pointer justify-between px-2 py-1.5 text-left aria-pressed:bg-accent/15 aria-pressed:font-bold"
+                      className="flex w-full cursor-pointer justify-between items-center px-2 py-1.5 text-left max-lg:min-h-11 aria-pressed:bg-accent/15 aria-pressed:font-bold"
                     >
                       <span>
                         Phát hiện {i + 1} · {meters(d.r_bi_m)}

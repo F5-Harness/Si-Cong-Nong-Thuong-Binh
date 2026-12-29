@@ -21,7 +21,7 @@ export function Actions({ target, states }: { target: TrackState; states: TrackS
   const kind = markOf(target, marks)
   const quiet = current.level === 'watch'
   return (
-    <section className={`${CARD} ${LIFT} p-5`}>
+    <section className={`${CARD} ${LIFT} order-2 shrink-0 p-4 xl:order-none xl:p-5`}>
       <p className="font-bold">
         Đề xuất cho {id}: {ADVICE[current.level]}
       </p>

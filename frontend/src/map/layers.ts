@@ -6,6 +6,7 @@ import type { Meta, Run } from '../data/schema'
 import { formatClock, type Point, type TrackState } from '../data/select'
 import { clusterWatch, metersPerPixel, ringsVisible, type Cluster } from './cluster'
 import { tokenRgb } from './colors'
+import { CLUSTER_PX, MARKER_PX, placeLabels, type Offset } from './labels'
 
 export function buildLayers(
   run: Run,
@@ -30,6 +31,17 @@ export function buildLayers(
   const labelled = singles.filter(
     (s) => s.id === selectedId || s.current.level === 'danger' || s.lost,
   )
+
+  const labelText = (s: TrackState) =>
+    s.lost ? `${s.id} · mất dấu từ ${formatClock(s.seen_s)}` : s.id
+  // khi nghiêng, khoảng cách trên màn hình không còn tính được từ mét nên để nhãn ở chỗ mặc định
+  const offsets =
+    zoom === null || tilted
+      ? null
+      : placeLabels(labelled, labelText, metersPerPixel(zoom, lat_deg), selectedId, [
+          ...singles.map((s) => ({ id: s.id, position: s.position, size_px: MARKER_PX })),
+          ...clusters.map((c) => ({ position: c.position, size_px: CLUSTER_PX })),
+        ])
 
   const zones = new PolygonLayer<Meta['zones'][number]>({
     ...meters,
@@ -117,13 +129,13 @@ export function buildLayers(
   const labels = new TextLayer<TrackState>({
     ...meters,
     id: 'labels',
-    data: labelled,
+    data: offsets ? labelled.filter((s) => offsets.has(s.id)) : labelled,
     getPosition: (s) => s.position,
-    getText: (s) =>
-      s.lost ? `${s.id} · mất dấu từ ${formatClock(s.seen_s)}` : s.id,
+    getText: labelText,
     getColor: tokenRgb('ink'),
     getSize: 13,
-    getPixelOffset: [0, 24],
+    getPixelOffset: (s): Offset => offsets?.get(s.id) ?? [0, 24],
+    updateTriggers: { getPixelOffset: [zoom, tilted, selectedId] },
     fontFamily: 'Be Vietnam Pro, sans-serif',
     fontWeight: 700,
     characterSet: 'auto',

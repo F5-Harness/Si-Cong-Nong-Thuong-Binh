@@ -19,8 +19,8 @@ export function TimeBar({ duration_s, step_s }: { duration_s: number; step_s: nu
   }, [playing, advance])
 
   return (
-    <section aria-label="Phát lại" className={`${CARD} shrink-0 p-4`}>
-      <div className="flex items-center gap-3">
+    <section aria-label="Phát lại" className={`${CARD} order-3 shrink-0 p-4 xl:order-none`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
           aria-label={playing ? 'Tạm dừng' : 'Phát'}
@@ -29,7 +29,7 @@ export function TimeBar({ duration_s, step_s }: { duration_s: number; step_s: nu
         >
           {playing ? <Pause className="mx-auto" size={18} /> : <Play className="mx-auto" size={18} />}
         </button>
-        <span className="font-mono text-sm">
+        <span className="font-mono text-sm whitespace-nowrap">
           {formatClock(t_s)} / {formatClock(duration_s)}
         </span>
         <div className="ml-auto flex gap-1">
@@ -39,7 +39,7 @@ export function TimeBar({ duration_s, step_s }: { duration_s: number; step_s: nu
               type="button"
               aria-pressed={speed === value}
               onClick={() => setSpeed(value)}
-              className="cursor-pointer rounded-full border border-line px-2.5 py-1 text-xs aria-pressed:border-accent aria-pressed:text-accent"
+              className="cursor-pointer rounded-full border border-line px-2.5 py-1 text-xs max-xl:min-h-11 max-xl:min-w-11 aria-pressed:border-accent aria-pressed:text-accent"
             >
               {value}×
             </button>
@@ -54,7 +54,7 @@ export function TimeBar({ duration_s, step_s }: { duration_s: number; step_s: nu
         step={step_s}
         value={t_s}
         onChange={(e) => seek(Number(e.target.value))}
-        className="mt-3 w-full accent-accent"
+        className="mt-3 w-full accent-accent max-xl:mt-1 max-xl:h-11"
       />
       <p className="mt-1 text-xs text-muted">Phát lại bản ghi, không phải trực tiếp</p>
     </section>

@@ -7,6 +7,8 @@ import { useRunStore } from '../../data/store'
 import { CARD, meters } from '../format'
 import { groupByLevel, markOf, type Marks } from '../monitor/model'
 
+const STICKY_PX = 64 // hai hàng tiêu đề dính ở đầu danh sách
+
 function status(s: TrackState, marks: Marks) {
   if (s.lost) return 'Mất dấu'
   const kind = markOf(s, marks)
@@ -37,7 +39,13 @@ export function TargetList({ states }: { states: TrackState[] }) {
 
   // chọn trên bản đồ thì cuộn danh sách tới hàng đó
   useEffect(() => {
-    selectedRow.current?.scrollIntoView?.({ block: 'nearest' })
+    const box = scroller.current
+    const row = selectedRow.current
+    if (!box || !row) return
+    // không dùng scrollIntoView: trên điện thoại nó kéo luôn cả cột thẻ
+    const bottom = row.offsetTop + row.offsetHeight
+    if (row.offsetTop - STICKY_PX < box.scrollTop) box.scrollTop = row.offsetTop - STICKY_PX
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
   }, [selectedId])
 
   const chips = [
@@ -51,7 +59,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
   ]
 
   return (
-    <section aria-labelledby="targets" className={`${CARD} flex min-h-0 flex-1 flex-col p-4`}>
+    <section aria-labelledby="targets" className={`${CARD} order-5 flex shrink-0 flex-col p-4 xl:order-none xl:min-h-0 xl:flex-1`}>
       <h2 id="targets" className="mb-3 font-bold">
         Mục tiêu · xếp theo nguy cơ
       </h2>
@@ -77,19 +85,19 @@ export function TargetList({ states }: { states: TrackState[] }) {
         aria-label="Danh sách cuộn"
         tabIndex={0}
         onScroll={(e) => e.currentTarget.scrollTop === 0 && setHasNew(false)}
-        className="min-h-0 flex-1 overflow-auto"
+        className="max-h-80 min-h-0 flex-1 overflow-auto xl:max-h-none"
       >
-        <table className="w-full border-collapse text-left text-xs whitespace-nowrap">
+        <table className="w-full border-collapse text-left text-xs whitespace-nowrap max-[359px]:text-[10px] landscape:max-[819px]:text-[10px]">
           <thead className="sticky top-0 z-10 bg-surface text-muted">
             <tr className="border-b-2 border-accent">
               <th className="px-2 py-1.5">Mã UAV</th>
-              <th>Mức cảnh báo</th>
-              <th>
+              <th className="max-xl:whitespace-normal">Mức cảnh báo</th>
+              <th className="max-xl:px-1.5">
                 Cách vùng/
                 <br />
                 hành lang
               </th>
-              <th>Trạng thái</th>
+              <th className="max-xl:whitespace-normal">Trạng thái</th>
             </tr>
           </thead>
           {groups
@@ -113,7 +121,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
                       ref={s.id === selectedId ? selectedRow : null}
                       aria-selected={s.id === selectedId}
                       onClick={() => select(s.id)}
-                      className="h-10 scroll-mt-16 cursor-pointer border-b border-line aria-selected:bg-accent/15 aria-selected:outline aria-selected:outline-accent"
+                      className="h-11 xl:h-10 cursor-pointer border-b border-line aria-selected:bg-accent/15 aria-selected:outline aria-selected:outline-accent"
                     >
                       <td className="px-2 font-mono font-bold">
                         <button type="button" className="cursor-pointer">
@@ -123,8 +131,8 @@ export function TargetList({ states }: { states: TrackState[] }) {
                       <td>
                         <AlertBadge level={level} />
                       </td>
-                      <td>{meters(s.current.distance_m)}</td>
-                      <td>{status(s, marks)}</td>
+                      <td className="max-xl:px-1.5">{meters(s.current.distance_m)}</td>
+                      <td className="whitespace-normal xl:whitespace-nowrap">{status(s, marks)}</td>
                     </tr>
                   ))}
                 </tbody>

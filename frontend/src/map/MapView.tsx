@@ -31,6 +31,8 @@ setWorkerUrl(workerUrl)
 
 // Chừa chỗ cho các bảng nổi; co theo cửa sổ để khung nhỏ không bị âm
 function panelPadding() {
+  // dưới xl (1280px) các thẻ nằm ngoài bản đồ nên chỉ chừa lề và nút 3D
+  if (window.innerWidth < 1280) return { top: 32, bottom: 40, left: 24, right: 64 }
   const k = Math.min(1, window.innerWidth / 1440, window.innerHeight / 900)
   return { top: 240 * k, bottom: 200 * k, left: 440 * k, right: 380 * k }
 }
@@ -49,6 +51,7 @@ export function MapView({ run }: { run: Run }) {
   const [map, setMap] = useState<MapInstance | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
   const [tilted, setTilted] = useState(false) // theo góc thật của bản đồ, kể cả khi kéo chuột
+  const landscape = useRef(window.innerWidth > window.innerHeight)
   const states = useTrackStates(run)
   const offlineStyle = useMemo(
     () => ({
@@ -81,6 +84,14 @@ export function MapView({ run }: { run: Run }) {
           setZoom(e.target.getZoom())
         }}
         onZoom={(e) => setZoom(e.viewState.zoom)}
+        onResize={(e) => {
+          // xoay điện thoại: khung bản đồ đổi hẳn hình dạng nên canh lại cho vừa dữ liệu
+          const now = window.innerWidth > window.innerHeight
+          if (now === landscape.current) return
+          landscape.current = now
+          if (window.innerWidth >= 1280) return
+          e.target.fitBounds(lonLatBounds(run), { padding: panelPadding(), maxZoom: 17, duration: 0 })
+        }}
         onPitch={(e) => setTilted(e.viewState.pitch > 0)}
         initialViewState={{
           bounds: lonLatBounds(run),
@@ -168,16 +179,17 @@ export function MapView({ run }: { run: Run }) {
       <button
         type="button"
         aria-pressed={tilted}
+        aria-label="Góc nhìn 3D"
         disabled={!map}
         onClick={() => map?.easeTo(tilted ? { pitch: 0, bearing: 0 } : { pitch: MAP_TILT_DEG })}
-        className={`absolute top-28 right-8 z-10 min-h-11 rounded-full border border-line px-5 text-sm font-bold disabled:opacity-40 ${tilted ? 'bg-accent text-on-accent' : 'bg-surface'}`}
+        className={`absolute top-3 right-3 z-10 min-h-11 xl:top-28 xl:right-8 xl:px-5 rounded-full border border-line px-3 text-sm font-bold disabled:opacity-40 ${tilted ? 'bg-accent text-on-accent' : 'bg-surface'}`}
       >
-        Góc nhìn 3D
+        <span className="max-xl:hidden">Góc nhìn </span>3D
       </button>
       {offline && (
         <p
           role="status"
-          className="absolute top-16 right-8 z-10 rounded-full border border-line bg-surface px-4 py-1.5 text-sm text-muted"
+          className="absolute top-16 right-3 z-10 rounded-full xl:right-8 border border-line bg-surface px-4 py-1.5 text-sm text-muted"
         >
           Không tải được bản đồ nền. Đang hiển thị nền trống.
         </p>
