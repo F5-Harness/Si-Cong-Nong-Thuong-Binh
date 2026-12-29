@@ -220,16 +220,20 @@ def test_track_cov_wrong_shape_raises_value_error(bad):
 def test_track_cov_non_finite_raises_value_error(bad):
     p = _spd_cov()
     p[2, 2] = bad
-    with pytest.raises(ValueError, match=r"cov\[2\]\[2\]"):
+    # Khớp cả câu: NaN trên đường chéo cũng làm hỏng kiểm đối xứng, mà lỗi đó cũng nhắc cov[2][2].
+    with pytest.raises(ValueError, match=r"cov\[2\]\[2\] phải là số hữu hạn"):
         Track(**VALID_TRACK, cov=p)
 
 
 def test_track_cov_must_be_exactly_symmetric():
     # Tracker phải tự đối xứng hóa P trước khi tạo Track; không có ngưỡng sai số.
+    # Lệch đúng 1 ULP: mọi ngưỡng sai số dù nhỏ đến đâu cũng sẽ nhận ma trận này.
     p = _spd_cov()
-    p[0, 1] += 1e-12
-    with pytest.raises(ValueError, match="đối xứng"):
+    p[0, 1] = np.nextafter(p[0, 1], np.inf)
+    with pytest.raises(ValueError, match="đối xứng") as excinfo:
         Track(**VALID_TRACK, cov=p)
+    # Thông điệp in số kiểu Python, không in repr của NumPy.
+    assert "np.float64" not in str(excinfo.value)
 
 
 @pytest.mark.parametrize(

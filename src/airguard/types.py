@@ -88,10 +88,10 @@ def _covariance(name: str, value: object, size: int) -> tuple[tuple[float, ...],
     p = np.array(matrix)
     asym = np.argwhere(p != p.T)
     if asym.size:
-        i, j = asym[0]
+        i, j = (int(k) for k in asym[0])
         raise ValueError(
-            f"{name} phải đối xứng đúng tuyệt đối: {name}[{i}][{j}] = {p[i, j]!r} khác "
-            f"{name}[{j}][{i}] = {p[j, i]!r}; đối xứng hóa (P + Pᵀ) / 2 trước khi tạo"
+            f"{name} phải đối xứng đúng tuyệt đối: {name}[{i}][{j}] = {matrix[i][j]!r} khác "
+            f"{name}[{j}][{i}] = {matrix[j][i]!r}; đối xứng hóa (P + Pᵀ) / 2 trước khi tạo"
         )
     try:
         np.linalg.cholesky(p)
