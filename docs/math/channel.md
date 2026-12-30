@@ -103,13 +103,21 @@ Khi $\mathbf{v}$ ngược hướng với $\hat{\mathbf{u}}_1 + \hat{\mathbf{u}}_
 
 Với cấu hình SRS comb-2 ($K_{\text{TC}} = 2$, SCS $30\ \text{kHz}$), các tone SRS cách đều nhau $\Delta f_{\text{SRS}} = K_{\text{TC}} \cdot \text{SCS} = 60\ \text{kHz}$, chỉ số $k = 0, 1, \dots, K - 1$ (chốt $K = 1632$ theo ETSI TS 138 211 V18.6.0, Clause 6.4.1.4.3 & Table 6.4.1.4.3-1; xem ADR 0001 / #23).
 
-Tại tần số sóng mang cơ sở $f_c + k\,\Delta f_{\text{SRS}}$, một đường truyền có độ trễ $\tau(t_m)$ tạo hệ số pha:
+Sóng mang $f_c$ (`channel.carrier_hz`) là **tâm băng** của các tone (#94), nên chỉ số tone tính từ tâm là:
 
 $$
-\exp\bigl(-j 2\pi (f_c + k\,\Delta f_{\text{SRS}})\,\tau(t_m)\bigr)
+\tilde{k} = k - \frac{K - 1}{2}.
+$$
+
+Tone $k$ có tần số $f_c + \tilde{k}\,\Delta f_{\text{SRS}}$. Với $f_c = 3{,}75\ \text{GHz}$, các tone trải từ $3701{,}07$ đến $3798{,}93\ \text{MHz}$, nằm trong khối $3700\text{–}3800\ \text{MHz}$. Nhờ vậy đỉnh Doppler trên bản đồ Range-Doppler ứng đúng với $f_c$, và đổi Doppler ra vận tốc bằng $\lambda = c / f_c$ không bị lệch.
+
+Một đường truyền có độ trễ $\tau(t_m)$ tạo hệ số pha:
+
+$$
+\exp\bigl(-j 2\pi (f_c + \tilde{k}\,\Delta f_{\text{SRS}})\,\tau(t_m)\bigr)
 = \underbrace{e^{-j 2\pi f_c \tau(t_0)}}_{\text{pha ban đầu}}
   \cdot \underbrace{e^{-j 2\pi \frac{R_{\text{bi}}(t_m) - R_{\text{bi}}(t_0)}{\lambda}}}_{\text{pha Doppler (thời gian chậm)}}
-  \cdot \underbrace{e^{-j 2\pi k\,\Delta f_{\text{SRS}}\,\tau(t_m)}}_{\text{pha trễ (trục tần số)}}.
+  \cdot \underbrace{e^{-j 2\pi \tilde{k}\,\Delta f_{\text{SRS}}\,\tau(t_m)}}_{\text{pha trễ (trục tần số)}}.
 $$
 
 > *Nguồn:* Sturm & Wiesbeck (2011), `doi:10.1109/JPROC.2011.2131110`, Eq. (15)–(22); Zhang et al. (2021), `doi:10.1109/JSTSP.2021.3113120`, Eq. (2); Braun (2014), `doi:10.5445/IR/1000038892`, Eq. (3.38).
@@ -121,13 +129,13 @@ $$
 
 $$
 e^{-j 2\pi \frac{R_{\text{bi}}(t_m) - R_{\text{bi}}(t_0)}{\lambda}} \approx e^{+j 2\pi f_D m T_{\text{SRS}}}, \qquad
-e^{-j 2\pi k\,\Delta f_{\text{SRS}}\,\tau(t_m)} \approx e^{-j 2\pi k\,\Delta f_{\text{SRS}}\,\tau(t_{\text{mid}})}.
+e^{-j 2\pi \tilde{k}\,\Delta f_{\text{SRS}}\,\tau(t_m)} \approx e^{-j 2\pi \tilde{k}\,\Delta f_{\text{SRS}}\,\tau(t_{\text{mid}})}.
 $$
 
 > *Nguồn:* Sturm & Wiesbeck (2011), `doi:10.1109/JPROC.2011.2131110`, Eq. (21)–(26) (tính trực giao giữa pha cự ly theo $k$ và pha Doppler theo $m$); Braun (2014), `doi:10.5445/IR/1000038892`, Eq. (3.30)–(3.33) & (3.50)–(3.51); Gurung et al. (2026), `arXiv:2608.05826`, Eq. (10).
 
 Do đó:
-- **IFFT theo $k$** ($\propto \sum_k (\cdot)\,e^{+j 2\pi n k / N_r}$) hội tụ đỉnh tại ô $n \approx N_r \, \Delta f_{\text{SRS}} \, \tau \iff R_{\text{bi}} = \dfrac{n\,c}{N_r\,\Delta f_{\text{SRS}}}$.
+- **IFFT theo $k$** ($\propto \sum_k (\cdot)\,e^{+j 2\pi n k / N_r}$) hội tụ đỉnh tại ô $n \approx N_r \, \Delta f_{\text{SRS}} \, \tau \iff R_{\text{bi}} = \dfrac{n\,c}{N_r\,\Delta f_{\text{SRS}}}$ (phần lệch $-(K-1)/2$ trong $\tilde{k}$ chỉ thêm một pha chung cho mọi tone, không dời đỉnh).
 - **FFT theo $m$** ($\propto \sum_m (\cdot)\,e^{-j 2\pi \ell m / N_d}$) hội tụ đỉnh tại tần số $f_D = \dfrac{\ell}{N_d\,T_{\text{SRS}}}$ (với $\ell$ dịch tâm bằng `fftshift` vào $[-\lfloor N_d/2 \rfloor, \lceil N_d/2 \rceil - 1]$).
 
 ---
@@ -198,9 +206,9 @@ trong đó thành phần tĩnh không phụ thuộc $m$ (hạng 1 theo trục th
 
 $$
 H_{\text{static}}[u, n, k]
-= \alpha_{\text{dir}, u}\,[\mathbf{a}(\theta_{\text{UE}, u})]_n\,e^{-j 2\pi k \Delta f_{\text{SRS}} \tau_{\text{dir}, u}}
+= \alpha_{\text{dir}, u}\,[\mathbf{a}(\theta_{\text{UE}, u})]_n\,e^{-j 2\pi \tilde{k}\,\Delta f_{\text{SRS}} \tau_{\text{dir}, u}}
 + \sum_{\ell=0}^{L_{\text{ref}}-1}
-  \alpha_{\text{ref}, u, \ell}\,[\mathbf{a}(\theta_{\text{ref}, \ell})]_n\,e^{-j 2\pi k \Delta f_{\text{SRS}} \tau_{\text{ref}, u, \ell}},
+  \alpha_{\text{ref}, u, \ell}\,[\mathbf{a}(\theta_{\text{ref}, \ell})]_n\,e^{-j 2\pi \tilde{k}\,\Delta f_{\text{SRS}} \tau_{\text{ref}, u, \ell}},
 $$
 
 và thành phần echo từ UAV chuyển động:
@@ -209,7 +217,7 @@ $$
 H_{\text{echo}}[u, n, k, m]
 = \beta_u \, e^{-j 2\pi \frac{R_{\text{bi}, u}(t_m) - R_{\text{bi}, u}(t_0)}{\lambda}}
   \,[\mathbf{a}(\theta_{\text{UAV}}(t_m))]_n
-  \,e^{-j 2\pi k \Delta f_{\text{SRS}} \tau_{\text{UAV}, u}(t_m)}.
+  \,e^{-j 2\pi \tilde{k}\,\Delta f_{\text{SRS}} \tau_{\text{UAV}, u}(t_m)}.
 $$
 
 > *Nguồn:* tổng hợp mô hình kênh đa đường OFDM-ULA trong Zhang et al. (2021), `doi:10.1109/JSTSP.2021.3113120`, Eq. (2); phân tách đường thẳng, phản xạ tĩnh và echo UAV theo Gurung et al. (2026), `arXiv:2608.05826`, Sec. III-B Eq. (2) & Sec. V-B (không gian con tĩnh hạng thấp để triệt bằng SVD).
