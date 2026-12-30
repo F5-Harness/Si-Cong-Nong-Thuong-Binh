@@ -64,7 +64,7 @@ Chạy lại `make test` và `npm --prefix frontend run test` trên `dev` ngay t
 ### Cảnh 8. Đóng góp của đội, giới hạn và bước tiếp theo
 
 - **Hình:** một dòng cho mỗi phần việc của đội, ba dòng chữ ngắn về giới hạn và bước tiếp theo, sau đó là tên đội.
-- **Lời:** "Nhóm năm sinh viên tự xây dựng bộ mô phỏng, phần xử lý tín hiệu và giao diện, có AI hỗ trợ lập trình. Đây mới là kết quả mô phỏng. Bước tiếp theo là thử với tín hiệu 5G thật, khi có đủ giấy phép. AirGuard: thêm một lớp cảnh báo cho bầu trời sân bay."
+- **Lời:** "Nhóm năm sinh viên tự xây dựng bộ mô phỏng và giao diện, đang hoàn thiện phần xử lý tín hiệu, có AI hỗ trợ lập trình. Đây mới là kết quả mô phỏng. Bước tiếp theo là thử với tín hiệu 5G thật, khi có đủ giấy phép. AirGuard: thêm một lớp cảnh báo cho bầu trời sân bay."
 
 ## Màn hình và trạng thái app bắt buộc
 
