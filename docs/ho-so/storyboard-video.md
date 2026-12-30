@@ -1,60 +1,65 @@
 # Storyboard video demo
 
-**Trạng thái:** bản nháp, chờ Tech Lead và V2 duyệt (#22). Quay ngày 30/12 (#36).
+**Trạng thái:** bản nháp, chờ Tech Lead và V2 duyệt (#22). Quay ngày 30/12 sau 15:00 (#36), cảnh 3-6 quay app với dữ liệu mẫu (mock, seed 7).
 
-Tổng thời lượng: **2 phút 40 giây**, 8 cảnh (đề án của BTC, mục 6.1: 2–3 phút, giải thích vấn đề, giải pháp, phần đóng góp của đội và nội dung đã kiểm thử). Màn hình theo wireframe: [Giám sát](../ux/01-giam-sat.png), [Tín hiệu](../ux/02-phan-tich-tin-hieu.png), [Phát lại](../ux/03-phat-lai.png).
+Tổng thời lượng: **2 phút 40 giây**, 8 cảnh (đề án của BTC, mục 6.1: 2-3 phút, giải thích vấn đề, giải pháp, phần đóng góp của đội và nội dung đã kiểm thử). Màn hình theo wireframe: [Giám sát](../ux/01-giam-sat.png), [Tín hiệu](../ux/02-phan-tich-tin-hieu.png), [Phát lại](../ux/03-phat-lai.png).
 
 ## Tóm tắt
 
 | Cảnh | Thời gian | Thời lượng | Nội dung | Hình |
 |---|---|---|---|---|
-| 1 | 0:00–0:15 | 15 s | Vấn đề | Hình tự làm |
-| 2 | 0:15–0:35 | 20 s | Ý tưởng | Sơ đồ hình học 2 UE, UAV, gNB |
-| 3 | 0:35–0:55 | 20 s | Bật/tắt SVD | Màn Tín hiệu |
-| 4 | 0:55–1:15 | 20 s | Phát hiện và theo dõi | Màn Giám sát, mức Theo dõi |
-| 5 | 1:15–1:30 | 15 s | UAV vào vùng cấm bay | Màn Giám sát, mức Cảnh báo |
-| 6 | 1:30–1:55 | 25 s | UAV vào hành lang cất hạ cánh | Màn Giám sát, mức Khẩn |
-| 7 | 1:55–2:15 | 20 s | Số liệu | Bảng số liệu |
-| 8 | 2:15–2:40 | 25 s | Đóng góp của đội, giới hạn và bước tiếp theo | Khung chữ, tên đội |
+| 1 | 0:00-0:15 | 15 s | Vấn đề | Hình tự làm |
+| 2 | 0:15-0:35 | 20 s | Ý tưởng | Sơ đồ hình học 2 UE, UAV, gNB |
+| 3 | 0:35-0:55 | 20 s | Khử nền tĩnh (minh họa) | Màn Tín hiệu |
+| 4 | 0:55-1:15 | 20 s | Phát hiện và theo dõi | Màn Giám sát, mức Theo dõi |
+| 5 | 1:15-1:30 | 15 s | UAV tới gần vùng cấm | Màn Giám sát, mức Cảnh báo |
+| 6 | 1:30-1:55 | 25 s | UAV vào vùng cấm | Màn Giám sát, mức Khẩn |
+| 7 | 1:55-2:15 | 20 s | Đã kiểm thử gì | Khung chữ, số bài kiểm thử |
+| 8 | 2:15-2:40 | 25 s | Đóng góp của đội, giới hạn và bước tiếp theo | Khung chữ, tên đội |
 
 ## Lời thoại nháp
 
 ### Cảnh 1. Vấn đề
 
 - **Hình:** bản đồ tự vẽ khu vực quanh sân bay, một UAV nhỏ bay tới.
+- **Chữ trên hình:** "6/2025 - 3/2026: 42 chuyến bay và hơn 5.000 khách của Vietnam Airlines bị ảnh hưởng trực tiếp vì UAV. Nguồn: Thanh Niên, 8/2026" (nguồn [1] của thuyết minh).
 - **Lời:** "Một chiếc UAV nhỏ bay lạc vào khu vực sân bay có thể đe dọa máy bay đang cất, hạ cánh. Nhưng UAV nhỏ và bay thấp nên rất khó phát hiện sớm."
 
 ### Cảnh 2. Ý tưởng
 
-- **Hình:** hai thiết bị phát cố định, UAV và trạm gốc 5G; đường tín hiệu phản xạ từ UAV hiện dần.
+- **Hình:** hai thiết bị phát cố định, UAV và trạm gốc 5G; đường tín hiệu phản xạ từ UAV hiện dần. Nếu #112 vào `dev` trước 15:00 thì quay góc 3D của app thay cho sơ đồ tự vẽ.
 - **Lời:** "AirGuard thử một cách khác: tận dụng chính tín hiệu 5G. Tín hiệu từ hai thiết bị phát cố định phản xạ qua UAV rồi tới trạm gốc. Từ phần phản xạ đó, hệ thống ước lượng UAV ở đâu và bay hướng nào."
 
-### Cảnh 3. Bật/tắt SVD
+### Cảnh 3. Khử nền tĩnh (minh họa)
 
-- **Hình:** màn Tín hiệu; để tắt SVD khoảng 5 giây, rồi bấm bật; khoanh vệt nền tĩnh ở Doppler 0 trước và sau khi lọc, rồi khoanh mục tiêu.
-- **Lời:** "Phản xạ từ nhà cửa mạnh hơn UAV rất nhiều. Bộ lọc SVD làm nền tĩnh này giảm xuống, để hệ thống tập trung vào vật đang bay."
+- **Hình:** màn Tín hiệu; để tắt SVD khoảng 5 giây, rồi bấm bật; khoanh vệt nền tĩnh ở Doppler 0 trước và sau, rồi khoanh mục tiêu.
+- **Chữ trên hình:** "Dữ liệu mô phỏng: minh họa cách khử nền tĩnh bằng SVD".
+- **Lời:** "Đây là hình minh họa trên dữ liệu mô phỏng. Phản xạ từ nhà cửa tạo một vệt đậm ở Doppler 0, mạnh hơn UAV rất nhiều. Khử nền tĩnh này bằng SVD thì vật đang bay mới hiện rõ."
+
+Bản đồ "Sau SVD" của mock đã bỏ sẵn nền tĩnh, không phải kết quả của bộ lọc (#97 chưa merge). Không nói như app đã chạy SVD.
 
 ### Cảnh 4. Phát hiện và theo dõi
 
-- **Hình:** màn Giám sát; UAV xuất hiện ngoài vùng cấm bay; chọn mục tiêu để mở thẻ chi tiết.
-- **Lời:** "Trên màn hình giám sát, người trực thấy ngay có mấy mục tiêu, đang ở đâu, bay hướng nào, cao bao nhiêu và nhanh bao nhiêu. UAV còn ở ngoài vùng cấm nên ở mức Theo dõi."
+- **Hình:** màn Giám sát, tạm dừng ở khoảng 0:05; chọn UAV-01 để mở thẻ chi tiết.
+- **Lời:** "Trên màn hình giám sát, người trực thấy ngay có mấy mục tiêu, đang ở đâu, bay hướng nào, cao bao nhiêu và nhanh bao nhiêu. UAV còn cách vùng cấm hơn 250 mét nên ở mức Theo dõi."
 
-### Cảnh 5. Vào vùng cấm bay
+### Cảnh 5. Tới gần vùng cấm
 
-- **Hình:** UAV đi qua ranh giới; mức chuyển sang Cảnh báo; dòng mới hiện trong Diễn biến.
-- **Lời:** "Khi UAV vượt ranh giới vùng cấm bay, hệ thống chuyển sang mức Cảnh báo và ghi lại thời điểm."
+- **Hình:** phát từ 0:06; mức chuyển sang Cảnh báo; dòng mới hiện trong Diễn biến. Có thể thay bằng UAV-04 ở 0:36.
+- **Lời:** "Khi UAV tới cách vùng cấm 250 mét, hệ thống chuyển sang mức Cảnh báo, ghi lại thời điểm và cho biết UAV còn cách vùng bao xa."
 
-### Cảnh 6. Vào hành lang cất hạ cánh
+### Cảnh 6. Vào vùng cấm
 
-- **Hình:** UAV vào hành lang; banner Khẩn; người dùng bấm Xác nhận.
-- **Lời:** "Nguy hiểm nhất là hành lang cất, hạ cánh. Khi UAV đi vào hoặc được dự báo sắp vào đây, cảnh báo lên mức Khẩn. Người trực xác nhận và báo người có thẩm quyền. AirGuard chỉ phát hiện và cảnh báo, quyết định luôn thuộc về con người."
+- **Hình:** phát từ 0:41; UAV-01 vào vùng, banner Khẩn; dừng ở khoảng 0:44, bấm Xác nhận. Nếu có #112: bật "Trình diễn" lúc lên Khẩn, sau đó tắt rồi mới bấm Xác nhận, vì chế độ này ẩn nút Xác nhận.
+- **Lời:** "Khi UAV vào vùng cấm, cảnh báo lên mức Khẩn. Người trực xác nhận và báo người có thẩm quyền. AirGuard chỉ phát hiện và cảnh báo, quyết định luôn thuộc về con người."
+- **Chữ trên hình, 6 giây cuối:** "Thiết kế đầy đủ có hai lớp: vào vùng cấm bay là Cảnh báo; vào hoặc được dự báo sắp vào hành lang cất hạ cánh là Khẩn. Phần này đang được tích hợp."
 
-### Cảnh 7. Số liệu
+### Cảnh 7. Đã kiểm thử gì
 
-- **Hình:** bảng 3–4 chỉ số, kèm kịch bản, seed và số lần chạy.
-- **Lời:** "Trên dữ liệu mô phỏng, hệ thống phát hiện đúng `[số liệu: Pd]` phần trăm, sai số vị trí ngang khoảng `[số liệu: RMSE ngang]` mét, và xử lý mỗi lượt đo trong `[số liệu: thời gian mỗi CPI]` mili giây."
+- **Hình:** khung chữ: số bài kiểm thử tự động, kiểm tra trên mỗi pull request, hợp đồng dữ liệu, đặc tả toán của mô hình kênh (#66).
+- **Lời:** "Đến nay nhóm có hơn `[số bài kiểm thử]` bài kiểm thử tự động cho phần tính toán và giao diện, và kiểm tra lại sau mỗi lần sửa mã nguồn. Nhóm chưa có số đo độ chính xác phát hiện. Đó là bước tiếp theo."
 
-Chỉ điền số từ kết quả thí nghiệm thật (tối 29/12). Không lấy số từ mock run.
+Chạy lại `make test` và `npm --prefix frontend run test` trên `dev` ngay trước khi quay rồi mới điền số. Mốc tham khảo: `a3cefa9` có 425 bài Python và 128 bài giao diện (theo review của Thạch ở #75). Không lấy số đo từ mock.
 
 ### Cảnh 8. Đóng góp của đội, giới hạn và bước tiếp theo
 
@@ -71,23 +76,30 @@ Danh sách này là phạm vi UI tối thiểu cho video. Phần không có ở 
 | 2 | Tín hiệu | SVD bật: vệt nền giảm; mục tiêu có nhãn "Phát hiện 1, 2…" | 3 |
 | 3 | Giám sát | 1 UAV mức Theo dõi, có quỹ đạo | 4 |
 | 4 | Giám sát | Thẻ chi tiết: hướng bay, độ cao, tốc độ, khoảng cách | 4 |
-| 5 | Giám sát | Mức Cảnh báo, có dòng mới trong Diễn biến | 5 |
-| 6 | Giám sát | Mức Khẩn, có banner; vẽ được hành lang cất hạ cánh | 6 |
+| 5 | Giám sát | UAV cách vùng ≤ 250 m, mức Cảnh báo, có dòng mới trong Diễn biến | 5 |
+| 6 | Giám sát | Mức Khẩn, UAV ở trong vùng, có banner | 6 |
 | 7 | Giám sát | Bấm Xác nhận, trạng thái đổi | 6 |
-| 8 | Tín hiệu, Giám sát | Nhãn "Dữ liệu mô phỏng"; riêng màn Giám sát có thêm "© OpenStreetMap" | 3–6 |
+| 8 | Tín hiệu, Giám sát | Nhãn "Dữ liệu mô phỏng"; màn Tín hiệu ghi "minh họa", chưa chạy SVD (#117); màn Giám sát có thêm "© OpenStreetMap" | 3-6 |
 
-Màn Phát lại không có cảnh riêng; dùng để tua tới đúng thời điểm khi quay cảnh 4–6.
+Màn Phát lại không có cảnh riêng; dùng để tua tới đúng thời điểm khi quay cảnh 4-6.
 
-**Phương án dự phòng.** Mốc chốt: **tối 28/12** (V2 đã đồng ý). Tới lúc đó hành lang cất hạ cánh hoặc màn Tín hiệu chưa chạy thì dùng phương án dưới đây, để còn ngày 29/12 chuẩn bị và 30/12 quay.
+**Các mốc trong mock** (`alerts.json`, seed 7). Sát lúc đổi mức, dữ liệu nhấp nháy qua lại dưới 1 giây, nên dừng hình sau mốc "ổn định".
 
-- Cảnh 6 chỉ cần hành lang dạng đa giác phẳng, chưa cần khối 3D. Khuyên đã chạy thử S1 thật với app: vẽ được hai hành lang và lên đủ 3 mức (kết quả ở PR #89). Phần cảnh báo (#84, PR #99) còn chờ merge. Chưa có dữ liệu thì dùng hình động tự làm, ghi chữ "minh họa".
-- Cảnh 3: màn Tín hiệu đã có trên `dev` (#89), quay thẳng trên app. Hai ảnh Range-Doppler trước và sau SVD xuất từ Python chỉ để dự phòng, khi dữ liệu thật chưa có bản đồ.
-- Phải quay cảnh 4–6 bằng mock: ghi rõ trên hình là dữ liệu giả và sửa lời cả ba cảnh. Mock chỉ có một lớp vùng: Cảnh báo hiện khi UAV còn ở ngoài, cách vùng không quá 250 m; vào vùng là Khẩn ngay.
-- Số liệu chưa có: bỏ cảnh 7, video còn 2 phút 20 giây, vẫn đủ 2 phút.
+| UAV | Mốc |
+|---|---|
+| UAV-01 | Theo dõi từ đầu; Cảnh báo lúc 0:06,7, ổn định từ 0:07,4; vào vùng, Khẩn lúc 0:42,2, ổn định từ 0:42,9 |
+| UAV-02 | Theo dõi suốt lần chạy |
+| UAV-03 | Xuất hiện lúc 0:10, mất dấu từ 0:30 |
+| UAV-04 | Xuất hiện lúc 0:33; Cảnh báo lúc 0:35,5, ổn định từ 0:36,5 |
+
+Mock chỉ có một lớp vùng: Cảnh báo khi UAV còn ở ngoài và cách vùng không quá 250 m, Khẩn khi vào vùng. Mock không có hành lang và không có dự báo, nên lời cảnh 4-6 không được nói app đã làm hai việc này.
+
+**Phương án dự phòng.** Màn Tín hiệu không quay được thì dùng hai ảnh Range-Doppler xuất từ Python (V2 đã đồng ý), giữ nguyên chữ "minh họa".
 
 ## Yêu cầu khi quay và dựng
 
-- [ ] Quay từ một lần chạy thật của pipeline, ghi lại kịch bản, seed, commit. Nếu buộc phải dùng mock run thì ghi rõ trên hình
+- [ ] Quay app từ `dev` sau khi khóa giao diện; ghi lại commit và seed. Cảnh 3-6 luôn thấy chữ "Dữ liệu mô phỏng"
+- [ ] Quay ở 1440×900 hoặc 1920×1080; ở 1280×720 góc 3D bị chú giải che thẻ chi tiết (review #112)
 - [ ] Phụ đề tiếng Việt cho toàn bộ lời thoại
 - [ ] Hình ngoài có ghi nguồn; ưu tiên hình tự làm
 - [ ] Không quay lộ thông tin cá nhân, thông báo hay tab khác
@@ -95,7 +107,7 @@ Màn Phát lại không có cảnh riêng; dùng để tua tới đúng thời �
 
 ## Cần chốt
 
-- [x] Điều kiện 3 mức cảnh báo, theo [persona-flow.md](../ux/persona-flow.md) đã merge (#43): Theo dõi (ngoài vùng cấm bay), Cảnh báo (trong vùng cấm bay), Khẩn (trong hoặc sắp vào hành lang)
-- [x] V2: đồng ý chuẩn bị ảnh Python cho cảnh 3 và mốc chốt phương án dự phòng tối 28/12
-- [ ] V1: kịch bản để quay cảnh 4–6, bắt đầu ngoài ranh giới sân bay rồi đi vào hành lang (#59). S1 mới đã có trên `dev` (#93). Trong lần chạy thử S1 của Khuyên (PR #89), app lên Cảnh báo ở 0:12 và Khẩn ở 0:24. Còn chờ phần cảnh báo ở #84 merge
-- [ ] Ai thu giọng, ai dựng video
+- [x] Điều kiện 3 mức cảnh báo của thiết kế, theo [persona-flow.md](../ux/persona-flow.md) (#43). Video quay bằng mock nên dùng quy tắc một lớp vùng ở trên
+- [x] V2: đồng ý chuẩn bị ảnh Python dự phòng cho cảnh 3
+- [x] Dữ liệu quay cảnh 3-6: mock seed 7 (Thạch, review #75), vì pipeline chưa nối xong
+- [ ] Ai thu giọng, ai dựng video: chốt trước 15:00 ngày 30/12 (#36)
