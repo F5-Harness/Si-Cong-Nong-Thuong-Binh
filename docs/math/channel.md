@@ -235,6 +235,57 @@ $$
 3. **Hạng không gian con nhiễu tĩnh ($H_{\text{static}}$) và hệ quả đối với thí nghiệm SVD (E2):** Do đường truyền thẳng và toàn bộ $L_{\text{ref}}$ điểm phản xạ tĩnh trong bộ mô phỏng đều bất biến tuyệt đối theo trục thời gian chậm $m$ (thành phần DC lý tưởng), ma trận $H_{\text{static}}[u, n, :, :]$ có **hạng đại số đúng bằng 1** trên từng anten (nên phép trừ trung bình theo $m$ khử chính xác nền tĩnh của mô hình). Khử không gian con SVD hạng $r = 1$ loại thành phần trội nhất — gần bằng phần tĩnh kèm một phần nhỏ hình chiếu của echo và nhiễu khi nền tĩnh áp đảo; ngược lại, khử hạng $r \ge 2$ ở vùng SNR cao có thể cắt trực tiếp vào năng lượng echo UAV (hiện tượng over-deflation đã được ghi nhận trong Gurung et al. 2026, `arXiv:2608.05826`, Sec. V-B, tr. 8). Vì nền tĩnh trong mô phỏng là hằng số lý tưởng theo $m$, kết quả về hạng SVD ở thí nghiệm E2 sẽ lạc quan hơn so với nền thực tế (cây cối, vật thể rung).
 4. **Góc nón 3D và nhập nhằng gương của mảng ULA 1D:** Biểu thức $\sin\theta = \frac{(\mathbf{p} - \mathbf{p}_{\text{gNB}})\cdot \hat{\mathbf{e}}_{\text{axis}}}{\|\mathbf{p} - \mathbf{p}_{\text{gNB}}\|_2} = \cos\phi_{\text{el}}\sin\theta_{\text{az}}$ là **góc nón 3D** do mảng ULA 1D đo được, không đồng nhất với góc phương vị phẳng 2D $\operatorname{atan2}(\Delta y, \Delta x)$ khi UAV ở độ cao lớn. Do đó, mô hình đo $h(\mathbf{x})$ của Gauss–Newton và EKF ở Sprint 3 bắt buộc dùng đúng biểu thức góc nón 3D này. Đồng thời, mảng ULA 1D đẳng hướng có đối xứng gương qua trục mảng (`+x` và `-x` cho cùng $\sin\theta$), nên nhóm giả định **vị trí UAV** nằm trong nửa không gian $x > 0$ ($\theta \in [-\pi/2, +\pi/2]$, khớp Gurung et al. 2026, Sec. III-A) — đây là giả định về vị trí mục tiêu chứ không phải thuộc tính hướng của mảng, và không áp cho các UE cố định (ví dụ UE0 nằm ở $x < 0$).
 
+### 7.2. Quỹ đường truyền, tầm phát hiện và vùng phủ
+
+Phần này trả lời "UAV cách bao xa thì còn phát hiện được" (#119). Phần này **tách khỏi `simulate()`**: bộ sinh kênh vẫn dùng SNR đặt sẵn theo giả định A4 (mục 6). Hiện thực ở `airguard.channel.link_budget`, thông số ở `channel.link_budget` trong [config/base.yaml](../../config/base.yaml).
+
+**SNR của echo trên mỗi mẫu**, theo phương trình radar hai trạm, công suất phát chia đều cho $K$ tone:
+
+$$
+\text{SNR}_{\text{mẫu}}(\mathbf{p})
+= \frac{P_t}{K} \cdot
+\frac{G_t \, G_r \, \lambda^2 \, \sigma}{(4\pi)^3 \, R_1^2(\mathbf{p}) \, R_2^2(\mathbf{p})} \cdot
+\frac{1}{k_B \, T_0 \, \Delta f_{\text{SCS}} \, F}.
+$$
+
+> *Nguồn:* Bomfin & Chafii (2024), `arXiv:2410.07667`, Eq. (59) với số mũ suy hao $\eta = 2$ (không gian tự do); nhiễu nhiệt $k_B T_0 B$ kèm hệ số nhiễu theo Gurung et al. (2026), `arXiv:2608.05826`, Sec. VI-B. Việc chia $P_t$ cho $K$ tone và lấy $B = \Delta f_{\text{SCS}}$ là suy ra cho từng mẫu $H[k, m]$.
+
+**Tầm phát hiện** theo trung bình nhân $\bar R = \sqrt{R_1 R_2}$, khi SNR sau tích lũy $K M \cdot \text{SNR}_{\text{mẫu}}$ vừa đạt ngưỡng $\text{SNR}_{\min}$ ($K$ triệt tiêu):
+
+$$
+\bar R_{\max} = \left[
+\frac{P_t \, M \, G_t \, G_r \, \lambda^2 \, \sigma}
+{(4\pi)^3 \, k_B \, T_0 \, \Delta f_{\text{SCS}} \, F \, \text{SNR}_{\min}}
+\right]^{1/4}.
+$$
+
+**Vùng phủ** là giao của các miền Cassini của từng UE, vì định vị 3D cần đủ các UE:
+
+$$
+\mathcal{V} = \bigcap_{u=0}^{U-1} \left\{ \mathbf{p} : \sqrt{R_{1,u}(\mathbf{p}) \, R_2(\mathbf{p})} \le \bar R_{\max} \right\}.
+$$
+
+> *Nguồn:* đường đồng mức SNR là hình Cassini theo Bomfin & Chafii (2024), `arXiv:2410.07667`, Sec. VII-C và Phụ lục C, Eq. (65).
+
+| Ký hiệu | Ý nghĩa | Giá trị *(tạm)* | Căn cứ |
+| --- | --- | --- | --- |
+| $P_t$ | Công suất phát của UE | $23\ \text{dBm}$ | Gurung et al. (2026), `arXiv:2608.05826` |
+| $G_t$ | Độ lợi anten UE | $0\ \text{dBi}$ | Giả định |
+| $G_r$ | Độ lợi một phần tử anten gNB | $8\ \text{dBi}$ | Giả định |
+| $\sigma$ | RCS của UAV nhỏ | $-20\ \text{dBsm}$ | Cận dưới của dải $-20$ đến $-10\ \text{dBsm}$ trong Gurung et al. (2026) |
+| $F$ | Hệ số nhiễu máy thu gNB | $5\ \text{dB}$ | Gurung et al. (2026), `arXiv:2608.05826`, Table IV |
+| $T_0$ | Nhiệt độ chuẩn | $290\ \text{K}$ | Quy ước |
+| $\text{SNR}_{\min}$ | Ngưỡng SNR sau tích lũy | $23{,}1\ \text{dB}$ | Mức cho $P_D = 0{,}9$ trong Gurung et al. (2026); thay bằng kết quả E1 khi có |
+
+Kết quả với các giá trị trên (tính từ công thức, **không phải kết quả đo**):
+
+| $\sigma$ | $\bar R_{\max}$ | Diện tích phủ bởi cả hai UE ở độ cao 60 m | Ở độ cao 100 m |
+| --- | --- | --- | --- |
+| $-20\ \text{dBsm}$ | $\approx 90\ \text{m}$ | $0$ | $0$ |
+| $-10\ \text{dBsm}$ | $\approx 161\ \text{m}$ | $\approx 0{,}024\ \text{km}^2$ | $\approx 0{,}010\ \text{km}^2$ |
+
+**Giới hạn:** chưa xét che khuất, đa đường, giới hạn CP (mục 7.1), vùng mù Doppler khi UAV bay chậm, suy hao do cửa sổ Hann và khử nền SVD; các yếu tố này làm tầm ngắn hơn. Công thức tính cho một anten, chưa cộng độ lợi khi gộp 4 anten (tối đa khoảng $6\ \text{dB}$, tức tầm dài hơn tối đa $1{,}41$ lần).
+
 ---
 
 ## 8. Tài liệu tham chiếu và đối chiếu với mã nguồn
@@ -244,5 +295,6 @@ $$
 - **K. M. Braun (2014)**, *OFDM Radar Algorithms in Mobile Communication Networks*, KIT, Band 31, `doi:10.5445/IR/1000038892`.
 - **J. A. Zhang et al. (2021)**, *An Overview of Signal Processing Techniques for Joint Communication and Radar Sensing*, IEEE JSTSP, Vol. 15, No. 6, pp. 1295–1315, `doi:10.1109/JSTSP.2021.3113120`.
 - **C. Ozturk & C. Goken (2025)**, *OFDM Based Bistatic Integrated Sensing and Communication: Sensing Beyond CP Limit*, IEEE MILCOM 2025 (`arXiv:2505.12166`).
+- **R. Bomfin & M. Chafii (2024)**, *Unique Word-Based Frame Design for Bistatic Integrated Sensing and Communication* (`arXiv:2410.07667`).
 - **A. K. Gurung, S. K. Sathananthan & S. R. Pokhrel (2026)**, *5G ISAC-Based UAV Detection and 3-D Tracking Using Uplink Sounding Reference Signals on an End-to-End O-RAN Simulation Testbed*, `arXiv:2608.05826`.
 - **Đối chiếu mã nguồn:** khớp quy ước ký hiệu và công thức với `airguard.channel.geometry` (#45), `airguard.channel.simulate` (#48, #50), và `airguard.types` (#55).
