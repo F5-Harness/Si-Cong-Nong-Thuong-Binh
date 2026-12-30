@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { CONTRACT_LEVELS, toUiLevel } from './levels'
 
-// Hợp đồng dữ liệu schema v2 do `io` giữ: docs/data-contract.md (PR #56, #61).
+// Hợp đồng dữ liệu schema v3 do `io` giữ: docs/data-contract.md (PR #56, #61, #71).
 // Đơn vị SI; toạ độ ENU (m) gốc tại `meta.origin`. Chỉ khai các cột giao diện dùng.
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 export const LEVELS = ['watch', 'warning', 'danger'] as const
 export type Level = (typeof LEVELS)[number]
 
