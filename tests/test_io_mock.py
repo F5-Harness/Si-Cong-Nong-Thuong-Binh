@@ -69,7 +69,8 @@ def test_mock_config_cpi_matches_base_run_cpi_ms(mock_cfg):
     ("table", "cls"), [("detections", Detection), ("tracks", Track), ("alerts", Alert)]
 )
 def test_rows_have_contract_fields_and_rebuild_as_types(mock_run, table, cls):
-    fields = [f.name for f in dataclasses.fields(cls)]
+    # Đúng các trường bắt buộc; trường tùy chọn (Track.cov) mock không có thì không ghi khóa.
+    fields = [f.name for f in dataclasses.fields(cls) if f.default is dataclasses.MISSING]
     rows = mock_run[table]
     assert rows
     assert all(list(row) == fields for row in rows)
@@ -407,7 +408,7 @@ def test_cli_writes_every_table_as_json(tmp_path, config_dir):
     assert main(["--out", str(tmp_path), "--config-dir", str(config_dir)]) == 0
 
     meta = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
-    assert meta["schema_version"] == 2
+    assert meta["schema_version"] == 3
     assert meta["mock"] is True
     assert meta["files"] == {name: f"{name}.json" for name in TABLES}
     for name in TABLES:
