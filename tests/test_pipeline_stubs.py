@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from airguard import pipeline, stubs
+from airguard.io.config import deep_merge
 from airguard.pipeline import RunResult, run
 from airguard.types import ALERT_LEVELS, Alert, Detection, Track
 
@@ -56,20 +57,42 @@ def test_detect_stub_rejects_h_without_four_axes(small_cfg):
         stubs.detect(np.zeros((2, 16, 8), dtype=complex), small_cfg, cpi=0)
 
 
+def _real_pipeline_small_cfg(small_cfg):
+    """small_cfg với PRF=50 Hz và 64 tone để tránh gấp Doppler sát 0 Hz ở S1 và tạo đủ track/alert."""
+    return deep_merge(
+        small_cfg,
+        {
+            "channel": {
+                "num_tones": 64,
+                "srs_per_cpi": 16,
+                "srs_period_s": 0.02,
+                "snr_db": 0.0,
+            },
+            "dsp": {
+                "range_doppler": {"range_fft_size": 256, "doppler_fft_size": 16},
+                "detect": {"guard_range_bins": 4, "guard_doppler_bins": 1},
+            },
+        },
+    )
+
+
 def test_run_returns_contract_types_for_every_step(small_cfg):
-    result = run(small_cfg)
+    result = run(_real_pipeline_small_cfg(small_cfg))
 
     assert isinstance(result, RunResult)
     assert result.scenario_id == "S1"
     assert result.seed == small_cfg["run"]["seed"]
     assert result.n_cpi == N_CPI
+    assert result.detections
+    assert result.tracks
+    assert result.alerts
     assert all(isinstance(d, Detection) for d in result.detections)
     assert all(isinstance(t, Track) for t in result.tracks)
     assert all(isinstance(a, Alert) for a in result.alerts)
 
 
 def test_run_alerts_are_one_per_existing_track_at_end_of_its_cpi(small_cfg):
-    result = run(small_cfg)
+    result = run(_real_pipeline_small_cfg(small_cfg))
 
     assert result.alerts
     # Mỗi track tồn tại ở một CPI có đúng một Alert; không có Alert cho track không tồn tại.
@@ -149,7 +172,10 @@ def test_run_shorter_than_one_cpi_raises(small_cfg):
 
 
 def test_run_same_seed_gives_identical_result(small_cfg):
-    assert run(small_cfg) == run(small_cfg)
+    cfg = _real_pipeline_small_cfg(small_cfg)
+    a = run(cfg)
+    assert a.tracks and a.alerts
+    assert a == run(cfg)
 
 
 @pytest.mark.usefixtures("stub_steps")

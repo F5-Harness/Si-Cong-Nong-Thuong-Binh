@@ -347,11 +347,13 @@ def _make_track_at_cpi_end(
     cpi: int,
     x_mid: NDArray[np.float64],
     half_cpi_s: float,
-    max_altitude_m: float,
 ) -> Track:
-    """Propagate mid-CPI state ``x_mid`` forward by ``+0.5 * cpi_s`` to end-CPI."""
+    """Propagate mid-CPI state ``x_mid`` forward by ``+0.5 * cpi_s`` to end-CPI.
+
+    Does not clip ``z`` at output so the emitted state stays consistent with the
+    filter covariance propagated to end-CPI (AGENTS.md Sec. 2; #71).
+    """
     p_end = x_mid[:3] + half_cpi_s * x_mid[3:]
-    p_end[2] = float(np.clip(p_end[2], 0.0, max_altitude_m))
     v_end = x_mid[3:]
     return Track(
         track_id=track_id,
@@ -440,9 +442,7 @@ def track(detections: Sequence[Detection], cfg: Mapping[str, Any]) -> list[Track
         p_cov = np.diag(p_init_diag)
         active_id = next_track_id
         next_track_id += 1
-        tracks.append(
-            _make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s, params.max_altitude_m)
-        )
+        tracks.append(_make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s))
 
     for cpi_idx in range(min_cpi, max_cpi + 1):
         ue_map = by_cpi.get(cpi_idx)
@@ -515,8 +515,6 @@ def track(detections: Sequence[Detection], cfg: Mapping[str, Any]) -> list[Track
 
         x_mid = x_upd
         p_cov = p_upd
-        tracks.append(
-            _make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s, params.max_altitude_m)
-        )
+        tracks.append(_make_track_at_cpi_end(active_id, cpi_idx, x_mid, half_cpi_s))
 
     return tracks
