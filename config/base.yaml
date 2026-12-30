@@ -34,6 +34,14 @@ channel:           # V1 + Khuyen (#11): UL-SRS channel H[k, m] parameters (VN 10
     - {position_m: [150.0, 200.0, 20.0], to_echo_db: 20.0}
     - {position_m: [300.0, -150.0, 30.0], to_echo_db: 15.0}
     - {position_m: [-200.0, 350.0, 15.0], to_echo_db: 10.0}
+  link_budget:                  # TẠM (#119): chỉ dùng cho tầm phát hiện, simulate() vẫn dùng snr_db
+    ue_tx_power_dbm: 23.0       # mức UE trong Gurung et al. 2026, arXiv:2608.05826
+    ue_antenna_gain_dbi: 0.0    # TẠM: giả định
+    gnb_element_gain_dbi: 8.0   # TẠM: giả định, một phần tử anten
+    uav_rcs_dbsm: -20.0         # cận dưới của dải UAV nhỏ (-20 đến -10 dBsm) trong Gurung et al. 2026
+    noise_figure_db: 5.0        # máy thu gNB, Gurung et al. 2026, Table IV
+    noise_temperature_k: 290.0  # nhiệt độ chuẩn T0
+    min_cpi_snr_db: 23.1        # TẠM: mức cho P_D = 0.9 trong Gurung et al. 2026, sau thay bằng kết quả E1
 
 dsp:               # @PasserineVKK: SVD, Range-Doppler, CFAR
   range_doppler:
