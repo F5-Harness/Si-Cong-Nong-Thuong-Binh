@@ -5,7 +5,7 @@ import type { Level } from '../../data/schema'
 import type { TrackState } from '../../data/select'
 import { useRunStore } from '../../data/store'
 import { CARD, meters } from '../format'
-import { groupByLevel, markOf, type Marks } from '../monitor/model'
+import { groupByLevel, isInside, markOf, type Marks } from '../monitor/model'
 
 const STICKY_PX = 64 // hai hàng tiêu đề dính ở đầu danh sách
 
@@ -59,7 +59,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
   ]
 
   return (
-    <section aria-labelledby="targets" className={`${CARD} order-5 flex shrink-0 flex-col p-4 xl:order-none xl:min-h-0 xl:flex-1`}>
+    <section aria-labelledby="targets" className={`${CARD} order-5 flex shrink-0 flex-col p-4 xl:order-none xl:min-h-0 xl:shrink`}>
       <h2 id="targets" className="mb-3 font-bold">
         Mục tiêu · xếp theo nguy cơ
       </h2>
@@ -131,7 +131,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
                       <td>
                         <AlertBadge level={level} />
                       </td>
-                      <td className="max-xl:px-1.5">{meters(s.current.distance_m)}</td>
+                      <td className="max-xl:px-1.5">{isInside(s.current) ? 'Trong vùng' : meters(s.current.distance_m)}</td>
                       <td className="whitespace-normal xl:whitespace-nowrap">{status(s, marks)}</td>
                     </tr>
                   ))}

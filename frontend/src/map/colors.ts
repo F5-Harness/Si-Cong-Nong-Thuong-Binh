@@ -1,7 +1,9 @@
 export type Rgb = [number, number, number]
 
 export function hexToRgb(hex: string): Rgb {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim())
+  // bước nén CSS của bản build rút #ffffff thành #fff
+  const long = hex.trim().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3')
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(long)
   if (!match) throw new Error(`Màu phải có dạng #rrggbb, nhận "${hex}"`)
   return [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)]
 }

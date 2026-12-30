@@ -27,3 +27,20 @@ test('phần tử HTML trên bản đồ trùng chỗ với lớp deck.gl, lệc
     expect(off_m, `lệch tại (${x}, ${y}) m`).toBeLessThan(0.5)
   }
 })
+
+test('hành lang kéo dài hàng km không làm khung nhìn ban đầu thu nhỏ', () => {
+  const run = makeFixture(1)
+  const corridor = {
+    id: 'C',
+    name: 'Hành lang',
+    kind: 'corridor' as const,
+    polygon_m: [
+      [-6000, 0],
+      [6000, 0],
+      [6000, 100],
+      [-6000, 0],
+    ] as [number, number][],
+  }
+  const wide = { ...run, meta: { ...run.meta, zones: [...run.meta.zones, corridor] } }
+  expect(lonLatBounds(wide)).toEqual(lonLatBounds(run))
+})
