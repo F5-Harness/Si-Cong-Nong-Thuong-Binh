@@ -25,7 +25,7 @@ Mở địa chỉ Vite in ra. Tham số trên URL:
 | `?run=<thư mục>` | lần chạy khác, đường dẫn tính từ `public/` |
 | `?fixture=1` hoặc `?fixture=30` | dữ liệu giả sinh trong trình duyệt, không cần Python |
 
-Giao diện đọc **schema 2**. Nếu lệnh mock của nhánh đang dùng còn sinh schema 1 (PR #61 chưa merge), trang sẽ báo lỗi `schema_version`; khi đó dùng `?fixture=30` hoặc sinh mock từ nhánh của #61. `public/data/` không commit.
+Giao diện đọc **schema 2** ([hợp đồng dữ liệu](../docs/data-contract.md)). Mock sinh từ code cũ hơn (schema 1) bị trang báo lỗi `schema_version`: chạy lại lệnh sinh mock ở trên, hoặc dùng `?fixture=30`. `public/data/` không commit.
 
 Bản đồ nền tải từ OpenFreeMap; không có mạng thì hiện nền trống và vẫn ghi nguồn OpenStreetMap.
 

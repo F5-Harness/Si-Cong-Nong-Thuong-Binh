@@ -13,6 +13,7 @@ Cần biết gì thì mở file nào. Mỗi chủ đề một file nguồn: sử
 | Thuê và dựng VPS đo hiệu năng, đo thời gian mỗi CPI | [infra/vps/README.md](../infra/vps/README.md) |
 | Wireframe 3 màn hình | [Giám sát](ux/01-giam-sat.png), [Phân tích tín hiệu](ux/02-phan-tich-tin-hieu.png), [Phát lại](ux/03-phat-lai.png) |
 | Tệp, cột, đơn vị của dữ liệu giữa Python và giao diện; mock run | [data-contract.md](data-contract.md) |
+| Mô hình toán cho bộ sinh kênh UL-SRS | [math/channel.md](math/channel.md) |
 | Bộ skill, agent và cấu hình Claude Code của nhóm | [.claude/README.md](../.claude/README.md) |
 | Hồ sơ dự thi, mục 5: vai trò của 5G | [ho-so/muc-5-vai-tro-5g.md](ho-so/muc-5-vai-tro-5g.md) |
 | Dữ liệu GeoJSON vùng cấm | [data/geo/README.md](../data/geo/README.md) |
@@ -23,6 +24,7 @@ Cần biết gì thì mở file nào. Mỗi chủ đề một file nguồn: sử
 | Checklist hồ sơ dự thi, câu hỏi gửi BTC | [ho-so/checklist.md](ho-so/checklist.md) |
 | Dàn ý và phân công viết thuyết minh | [ho-so/thuyet-minh.md](ho-so/thuyet-minh.md) |
 | Người dùng, tình huống sử dụng, luồng thao tác | [ux/persona-flow.md](ux/persona-flow.md) |
+| ADR 0001: chọn số tone SRS K = 1632 (TS 38.211) | [adr/0001-srs-tones.md](adr/0001-srs-tones.md) |
 
 Thư mục dùng khi có nội dung:
 
