@@ -11,6 +11,7 @@ const file = z.string().min(1)
 
 const SignalMeta = z.object({
   schema_version: z.literal(SCHEMA_VERSION),
+  mock: z.boolean().optional(),
   cpi_s: z.number().positive(),
   carrier_hz: z.number().positive(),
   files: z.object({ rd_raw: file, rd_svd: file, detections: file }),
@@ -57,6 +58,7 @@ export interface SignalFrame {
 }
 
 export interface SignalRun {
+  mock: boolean // bản đồ sau khử nền được sinh sẵn, chưa chạy SVD
   frames: SignalFrame[]
 }
 
@@ -96,7 +98,7 @@ export function parseSignal(
   svd: unknown,
   detections: unknown,
 ): SignalRun {
-  const { cpi_s, carrier_hz } = parseFile(SignalMeta, meta, 'meta.json')
+  const { cpi_s, carrier_hz, mock = false } = parseFile(SignalMeta, meta, 'meta.json')
   const before = parseMaps(raw, 'rd_raw.json')
   const after = parseMaps(svd, 'rd_svd.json')
   const rows = parseFile(DetectionRows, detections, 'detections.json')
@@ -132,7 +134,7 @@ export function parseSignal(
         .sort((a, b) => b.snr_db - a.snr_db),
     }
   })
-  return { frames: frames.sort((a, b) => a.cpi - b.cpi || a.ue_id - b.ue_id) }
+  return { mock, frames: frames.sort((a, b) => a.cpi - b.cpi || a.ue_id - b.ue_id) }
 }
 
 export async function loadSignal(folder: string): Promise<SignalRun> {

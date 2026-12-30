@@ -8,12 +8,11 @@ import { MapView } from './map/MapView'
 import { toggleTheme, useTheme } from './theme'
 
 const TAB =
-  'min-h-11 cursor-pointer rounded-card px-4 text-sm whitespace-nowrap xl:px-5 font-bold aria-[current=page]:bg-accent aria-[current=page]:text-on-accent disabled:cursor-default disabled:opacity-40'
+  'min-h-11 cursor-pointer rounded-card px-4 text-sm whitespace-nowrap xl:px-5 font-bold aria-[current=page]:bg-accent aria-[current=page]:text-on-accent'
 
 export default function App() {
   const [screen, setScreen] = useState<'monitor' | 'signal'>('monitor')
   const run = useRunStore((s) => s.run)
-  const isFixture = useRunStore((s) => s.isFixture)
   const error = useRunStore((s) => s.error)
   const setRun = useRunStore((s) => s.setRun)
   const theme = useTheme((s) => s.theme)
@@ -62,9 +61,6 @@ export default function App() {
               {name}
             </button>
           ))}
-          <button type="button" disabled title="Sắp có" className={TAB}>
-            Phát lại
-          </button>
           <button
             type="button"
             aria-label={theme === 'dark' ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'}
@@ -77,14 +73,8 @@ export default function App() {
         {/* dưới xl phần đầu trang đã có nền đặc, nên khung nền chỉ dùng ở màn rộng */}
         <div className="absolute top-2 right-3 flex max-w-60 flex-wrap justify-end gap-x-3 text-[11px] min-[820px]:top-4 xl:top-6 xl:right-8 xl:max-w-[22rem] xl:gap-y-1 xl:rounded-2xl xl:bg-surface/90 xl:px-3 xl:py-1.5 xl:text-xs text-muted">
           <p className="font-bold text-ink">
-            Dữ liệu mô phỏng
+            Dữ liệu mô phỏng{run?.meta.mock && ' · vùng cấm minh họa'}
           </p>
-          {run?.meta.mock && (
-            <>
-              <p>Dữ liệu mẫu ({isFixture ? 'fixture' : 'mock'})</p>
-              <p>Vùng cấm tạm, chưa phải ranh thật</p>
-            </>
-          )}
         </div>
       </header>
 

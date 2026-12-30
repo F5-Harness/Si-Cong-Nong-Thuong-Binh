@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertBadge } from '../../components/AlertBadge'
 import { LEVEL_INFO } from '../../components/levels'
 import type { Level } from '../../data/schema'
-import type { TrackState } from '../../data/select'
+import { formatClock, type TrackState } from '../../data/select'
 import { useRunStore } from '../../data/store'
 import { CARD, meters } from '../format'
 import { groupByLevel, isInside, markOf, type Marks } from '../monitor/model'
@@ -10,11 +10,15 @@ import { groupByLevel, isInside, markOf, type Marks } from '../monitor/model'
 const STICKY_PX = 64 // hai hàng tiêu đề dính ở đầu danh sách
 
 function status(s: TrackState, marks: Marks) {
-  if (s.lost) return 'Mất dấu'
+  if (s.lost) return `Mất dấu từ ${formatClock(s.seen_s)}`
   const kind = markOf(s, marks)
   if (kind) return kind === 'ack' ? 'Đã xác nhận' : 'Báo giả'
   return s.current.level === 'watch' ? '—' : 'Chưa xác nhận'
 }
+
+// vạch màu mức ở mép trái mỗi dải, như giá cài băng tiến trình chuyến bay
+const BAR = { danger: 'border-l-danger', warning: 'border-l-warning', watch: 'border-l-watch' }
+const INK = { danger: 'text-danger-ink', warning: 'text-warning-ink', watch: 'text-watch-ink' }
 
 export function TargetList({ states }: { states: TrackState[] }) {
   const [filter, setFilter] = useState<Level | 'all'>('all')
@@ -54,7 +58,8 @@ export function TargetList({ states }: { states: TrackState[] }) {
       key: g.level,
       count: g.states.length,
       label: `${LEVEL_INFO[g.level].symbol} ${LEVEL_INFO[g.level].label}`,
-      colors: LEVEL_INFO[g.level].colors,
+      // không có mục nào thì để trung tính, màu mức chỉ dành cho mức đang có
+      colors: g.states.length > 0 ? LEVEL_INFO[g.level].colors : 'bg-surface text-muted',
     })),
   ]
 
@@ -70,7 +75,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
             type="button"
             aria-pressed={filter === chip.key}
             onClick={() => setFilter(chip.key)}
-            className={`flex-1 cursor-pointer rounded-xl border border-line px-1 py-1.5 text-[11px] leading-tight aria-pressed:border-accent aria-pressed:ring-1 aria-pressed:ring-accent ${chip.colors}`}
+            className={`flex-1 cursor-pointer rounded-sm border border-line px-1 py-1.5 text-[11px] leading-tight aria-pressed:border-accent aria-pressed:ring-1 aria-pressed:ring-accent ${chip.colors}`}
           >
             <b className="block text-lg">{chip.count}</b>
             {chip.label}
@@ -87,9 +92,9 @@ export function TargetList({ states }: { states: TrackState[] }) {
         onScroll={(e) => e.currentTarget.scrollTop === 0 && setHasNew(false)}
         className="max-h-80 min-h-0 flex-1 overflow-auto xl:max-h-none"
       >
-        <table className="w-full border-collapse text-left text-xs whitespace-nowrap max-[359px]:text-[10px] landscape:max-[819px]:text-[10px]">
+        <table className="w-full border-separate border-spacing-x-0 border-spacing-y-1 text-left text-xs whitespace-nowrap max-[359px]:text-[10px] landscape:max-[819px]:text-[10px]">
           <thead className="sticky top-0 z-10 bg-surface text-muted">
-            <tr className="border-b-2 border-accent">
+            <tr className="[&>th]:border-b [&>th]:border-line">
               <th className="px-2 py-1.5">Mã UAV</th>
               <th className="max-xl:whitespace-normal">Mức cảnh báo</th>
               <th className="max-xl:px-1.5">
@@ -103,14 +108,14 @@ export function TargetList({ states }: { states: TrackState[] }) {
           {groups
             .filter((g) => g.states.length > 0 && (filter === 'all' || filter === g.level))
             .map(({ level, states }) => {
-              const { symbol, label, colors } = LEVEL_INFO[level]
+              const { symbol, label } = LEVEL_INFO[level]
               return (
                 <tbody key={level}>
                   <tr>
                     <th
                       colSpan={4}
                       scope="rowgroup"
-                      className={`sticky top-8 px-2 py-1.5 ${colors}`}
+                      className={`sticky top-9 bg-surface px-1 pt-1.5 ${INK[level]}`}
                     >
                       {symbol} {label} · {states.length}
                     </th>
@@ -121,18 +126,20 @@ export function TargetList({ states }: { states: TrackState[] }) {
                       ref={s.id === selectedId ? selectedRow : null}
                       aria-selected={s.id === selectedId}
                       onClick={() => select(s.id)}
-                      className="h-11 xl:h-10 cursor-pointer border-b border-line aria-selected:bg-accent/15 aria-selected:outline aria-selected:outline-accent"
+                      className={`h-11 cursor-pointer xl:h-10 [&>td]:bg-canvas aria-selected:outline-2 aria-selected:outline-accent aria-selected:[&>td]:bg-accent/15 ${s.lost ? 'text-muted' : ''}`}
                     >
-                      <td className="px-2 font-mono font-bold">
+                      <td className={`border-l-[6px] px-2 font-mono font-bold ${s.lost ? 'border-l-line' : BAR[level]}`}>
                         <button type="button" className="cursor-pointer">
                           {s.id}
                         </button>
                       </td>
                       <td>
-                        <AlertBadge level={level} />
+                        {s.lost ? '—' : <AlertBadge level={level} />}
                       </td>
-                      <td className="max-xl:px-1.5">{isInside(s.current) ? 'Trong vùng' : meters(s.current.distance_m)}</td>
-                      <td className="whitespace-normal xl:whitespace-nowrap">{status(s, marks)}</td>
+                      <td className="max-xl:px-1.5">
+                        {isInside(s.current) ? 'Trong vùng' : meters(s.current.distance_m)}
+                      </td>
+                      <td className="pr-1 whitespace-normal">{status(s, marks)}</td>
                     </tr>
                   ))}
                 </tbody>

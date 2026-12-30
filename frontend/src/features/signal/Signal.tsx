@@ -70,6 +70,7 @@ function SignalView({ run }: { run: SignalRun }) {
     setSelected(0)
   }
 
+  const sample = run.mock ? ' (minh họa)' : ''
   const metrics = [
     ['Quãng đường hai trạm (R_bi)', chosen && meters(chosen.r_bi_m)],
     ['Doppler', chosen && `${chosen.doppler_hz.toFixed(0)} Hz`],
@@ -83,12 +84,16 @@ function SignalView({ run }: { run: SignalRun }) {
         aria-label="Điều khiển"
         className={`${CARD} mx-auto flex w-full max-w-5xl shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 lg:gap-x-8 lg:px-5`}
       >
-        <div className="max-lg:min-w-52 max-lg:flex-1">
+        <div className="max-lg:min-w-52 max-lg:flex-1 lg:max-w-64">
           <h2 id="svd" className="font-bold">
             Khử nhiễu nền SVD
           </h2>
           <p className="text-sm text-muted">
-            {svdOn ? 'Đang bật · áp dụng cho kết quả phát hiện' : 'Đang tắt · chỉ xem bản đồ gốc'}
+            {run.mock
+              ? 'Dữ liệu mẫu: bản đồ sau khử nền và phát hiện được sinh sẵn, chưa chạy SVD'
+              : svdOn
+                ? 'Đang bật · áp dụng cho kết quả phát hiện'
+                : 'Đang tắt · chỉ xem bản đồ gốc'}
           </p>
         </div>
         <div role="group" aria-label="Cặp phát-thu" className="flex max-lg:order-1 items-center gap-2 text-sm">
@@ -153,11 +158,11 @@ function SignalView({ run }: { run: SignalRun }) {
       ) : (
         <>
           <div className="grid shrink-0 gap-4 lg:min-h-80 lg:flex-1 lg:shrink lg:grid-cols-2">
-            <MapCard title="Trước SVD" note="Vệt dọc ở Doppler 0 là nền tĩnh">
+            <MapCard title={`Trước SVD${sample}`} note="Vệt dọc ở Doppler 0 là nền tĩnh">
               <RdPlot map={frame.raw} name="Bản đồ Range-Doppler trước SVD" />
             </MapCard>
             <MapCard
-              title="Sau SVD"
+              title={`Sau SVD${sample}`}
               note={svdOn ? 'Nền tĩnh đã khử, ô đánh số là phát hiện' : 'SVD đang tắt'}
             >
               {svdOn ? (
@@ -243,7 +248,7 @@ function Scale() {
       <span className="font-mono">≤ {min} dB</span>
       <span
         aria-hidden="true"
-        className="h-2.5 w-48 rounded-full border border-line bg-linear-to-r/srgb from-canvas via-accent to-ink"
+        className="h-2.5 w-48 rounded-full border border-line bg-linear-to-r/srgb from-canvas via-muted to-ink"
       />
       <span className="font-mono">≥ {max} dB</span>
       <span>so với nền nhiễu, chung cho hai bản đồ</span>

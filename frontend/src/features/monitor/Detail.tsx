@@ -18,7 +18,10 @@ export function Detail({ target, cpi_s }: { target: TrackState | undefined; cpi_
     ['Hướng bay', heading(current.vx_mps, current.vy_mps)],
     ['Độ cao', meters(current.z_m)],
     ['Tốc độ', `${Math.hypot(current.vx_mps, current.vy_mps).toFixed(1)} m/s`],
-    [current.zone_kind === 'corridor' ? 'Trong hành lang' : 'Trong vùng', inZone_s === null ? '—' : `${inZone_s.toFixed(1)} s`],
+    // đã ở trong thì thời gian là số lớn phía trên, không lặp lại ở đây
+    ...(inZone_s === null
+      ? [[current.zone_kind === 'corridor' ? 'Trong hành lang' : 'Trong vùng', 'Chưa vào']]
+      : []),
   ]
   return (
     <section aria-labelledby="detail" className={`${CARD} ${LIFT} order-4 shrink-0 p-5 xl:order-none xl:min-h-0 xl:shrink xl:overflow-auto`}>
@@ -31,13 +34,16 @@ export function Detail({ target, cpi_s }: { target: TrackState | undefined; cpi_
         </p>
       )}
       {isInside(current) ? (
-        <p data-testid="vị trí" className={`mb-2 text-2xl font-bold ${LEVEL_TEXT[current.level]}`}>
-          Đã ở trong {zoneLabel(current)}
-        </p>
+        <>
+          <p data-testid="vị trí" className={`text-lg font-bold ${LEVEL_TEXT[current.level]}`}>
+            Đã ở trong {zoneLabel(current)}
+          </p>
+          <p className="font-mono text-5xl font-bold">{(inZone_s ?? 0).toFixed(1)} s</p>
+        </>
       ) : (
         <>
           <p className="text-sm">Cách {zoneLabel(current)}</p>
-          <p className="font-mono text-5xl font-bold text-accent">{meters(current.distance_m)}</p>
+          <p className="font-mono text-5xl font-bold">{meters(current.distance_m)}</p>
         </>
       )}
       <dl>

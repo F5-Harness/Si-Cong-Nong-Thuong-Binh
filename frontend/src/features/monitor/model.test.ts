@@ -54,7 +54,7 @@ test('nhóm từ mức cao xuống, trong nhóm theo mã và mục mất dấu �
 })
 
 test('đánh dấu còn hiệu lực khi mức giữ nguyên hoặc hạ, mất hiệu lực khi mức tăng', () => {
-  const marks = { 'UAV-01': { kind: 'false', level: 'warning' } } as const
+  const marks = { 'UAV-01': { kind: 'false', level: 'warning', t_s: 0 } } as const
   expect(markOf(track('UAV-01', [sample(0, 'warning')]), marks)).toBe('false')
   expect(markOf(track('UAV-01', [sample(0, 'watch')]), marks)).toBe('false')
   expect(markOf(track('UAV-01', [sample(0, 'danger')]), marks)).toBeUndefined()
@@ -72,7 +72,7 @@ test('Kế tiếp đi qua các mục tiêu chưa đánh dấu theo nguy cơ rồ
   expect(next('UAV-02')).toBe('UAV-04')
   expect(next('UAV-04')).toBe('UAV-01')
   expect(next('UAV-01')).toBe('UAV-02')
-  expect(nextTarget(states, { 'UAV-02': { kind: 'ack', level: 'danger' } }, null)?.id).toBe('UAV-04')
+  expect(nextTarget(states, { 'UAV-02': { kind: 'ack', level: 'danger', t_s: 0 } }, null)?.id).toBe('UAV-04')
   expect(nextTarget([states[2]], {}, null)).toBeUndefined()
 })
 
@@ -166,4 +166,11 @@ test('hạ hai bậc liên tiếp: mỗi mức được ghi khi mức đó trở
     [2, 'hạ mức', 'warning'],
     [2.5, 'hạ mức', 'watch'],
   ])
+})
+
+test('diễn biến ghi lần xác nhận, và chỉ từ lúc bấm trở đi', () => {
+  const states = [track('UAV-01', [sample(0, 'danger')])]
+  const marks = { 'UAV-01': { kind: 'ack', level: 'danger', t_s: 5 } } as const
+  expect(levelEvents(states, marks, 6)[0]).toMatchObject({ t_s: 5, id: 'UAV-01', text: 'đã xác nhận' })
+  expect(levelEvents(states, marks, 4).map((e) => e.text)).not.toContain('đã xác nhận')
 })

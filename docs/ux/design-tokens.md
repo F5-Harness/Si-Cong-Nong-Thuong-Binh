@@ -14,7 +14,7 @@ Giá trị màu, font, bo góc nằm ở một chỗ: [frontend/src/index.css](.
 | `accent`, `on-accent` | Nút chính, viền focus, mục đang chọn; chữ trên nền `accent` |
 | `<mức>` | Điểm, đường trên bản đồ |
 | `<mức>-soft`, `<mức>-ink` | Nền và chữ của nhãn mức |
-| `on-danger`, `on-warning`, `on-watch` | Chữ trên nền đặc của từng mức |
+| `on-danger`, `on-warning`, `on-watch` | Chữ trên nền đặc của từng mức, ví dụ banner |
 
 `<mức>` là `watch`, `warning`, `danger`.
 
@@ -63,6 +63,7 @@ Chú giải là một thẻ ở cột phải, trên thanh phát lại: vùng, k�
 
 * Khoảng cách theo thang 4 px của Tailwind: trong thẻ `p-5`, giữa các phần tử `gap-2` đến `gap-4`, lề màn hình `p-8`.
 * Thẻ, tab và nút: `rounded-card` (4 px), viền `border-line`; thẻ thêm `shadow-card`. Nhãn mức: `rounded-full`.
+* Banner Khẩn và Cảnh báo kiểu biển báo sân bay: khối góc vuông, nền đặc `<mức>`, chữ `on-<mức>`. Mỗi hàng trong danh sách mục tiêu là một dải, vạch `<mức>` ở mép trái.
 * Không dùng quầng phát sáng hay kính mờ. Thẻ trượt vào bằng `animate-rise`.
 * Mọi chuyển động phải tắt được khi hệ điều hành bật giảm chuyển động (`motion-reduce:`).
 
