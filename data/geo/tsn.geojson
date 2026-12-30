@@ -4,7 +4,7 @@
   "source": "OpenStreetMap",
   "license": "ODbL-1.0",
   "attribution": "© OpenStreetMap contributors",
-  "retrieved_at": "2026-12-24",
+  "retrieved_at": "2026-12-30",
   "features": [
     {
       "type": "Feature",
@@ -396,12 +396,8 @@
               10.8071216
             ],
             [
-              106.6541616,
-              10.8098881
-            ],
-            [
-              106.6544539,
-              10.8098605
+              106.6614438,
+              10.8070032
             ],
             [
               106.6615386,
