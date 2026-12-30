@@ -40,7 +40,24 @@ dsp:               # @PasserineVKK: SVD, Range-Doppler, CFAR
     window: hann                # separable Hann window along tone and slow-time axes
     range_fft_size: 4096        # zero-padded range IFFT length (>= num_tones; bin spacing ~= 1.22 m)
     doppler_fft_size: 128       # slow-time Doppler FFT length (>= srs_per_cpi; bin spacing = 3.125 Hz)
+  detect:
+    clutter_method: gram_svd    # static clutter suppression: "gram_svd" (exact SVD via Gram+eigh) or "mean"
+    clutter_rank: 1             # dominant singular vectors removed by gram_svd (0 disables; E2 sweeps 0..3)
+    fft_dtype: complex64        # FFT precision after complex128 clutter suppression: "complex64" or "complex128"
+    min_snr_db: 12.0            # ASSUMPTION: peak SNR threshold above map noise floor (dB)
+    guard_range_bins: 8         # ASSUMPTION: guard half-width in range bins for noise floor and peak NMS
+    guard_doppler_bins: 4       # ASSUMPTION: guard half-width in Doppler bins for noise floor and peak NMS
+    max_peaks_per_ue: 1         # maximum detections emitted per UE per CPI (1 for single-UAV v1)
 
-tracker: {}        # @PasserineVKK: Gauss-Newton, EKF, Hungarian
+tracker:           # @PasserineVKK: Gauss-Newton 3D init + 6D constant-velocity EKF (#83)
+  sigma_r_bi_m: 0.5               # ASSUMPTION: sub-bin bistatic range std (~0.4x 1.22 m range bin) (m)
+  sigma_rdot_bi_mps: 0.5          # ASSUMPTION: bistatic range-rate std (2x 0.25 m/s Doppler bin, covers wideband shift) (m/s)
+  sigma_theta_rad: 0.01           # ASSUMPTION: 4-element ULA Bartlett cone-angle std (~0.57 deg) (rad)
+  process_accel_xy_mps2: 0.5      # ASSUMPTION: horizontal white-noise acceleration std (m/s^2)
+  process_accel_z_mps2: 0.15      # ASSUMPTION: vertical white-noise acceleration std (m/s^2)
+  init_pos_std_m: 30.0            # ASSUMPTION: initial EKF position std (m)
+  init_vel_std_mps: 5.0           # ASSUMPTION: initial EKF velocity std (m/s)
+  max_altitude_m: 500.0           # ASSUMPTION: upper altitude bound for 3D localization (m)
+  gate_mahalanobis: 50.0          # ASSUMPTION: chi-square innovation gate threshold (6 DOF)
 geofence: {}       # @PasserineVKK: GeoJSON files in data/geo/, alert thresholds
 eval: {}           # @ThachTheStone: metrics, Monte Carlo runner

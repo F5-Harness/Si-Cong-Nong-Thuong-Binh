@@ -59,17 +59,6 @@ def detect(h: NDArray[np.complexfloating], cfg: dict[str, Any], cpi: int) -> lis
     ]
 
 
-def track(detections: Sequence[Detection], cfg: dict[str, Any]) -> list[Track]:
-    """Bám giả: một track (``track_id = 0``) đứng yên ở gốc ENU cho mỗi CPI có phát hiện.
-
-    Args:
-        detections: phát hiện của cả lần chạy, xếp theo ``cpi`` tăng dần.
-        cfg: cấu hình kịch bản (chưa dùng).
-    """
-    cpis = sorted({d.cpi for d in detections})
-    return [Track(track_id=0, cpi=c, x=0.0, y=0.0, z=0.0, vx=0.0, vy=0.0, vz=0.0) for c in cpis]
-
-
 STUB_ZONE_ID = "STUB"
 """Mã của vùng cấm giả mà ``assess`` dùng: một điểm ở gốc ENU, không phải vùng thật."""
 
