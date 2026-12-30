@@ -1,6 +1,8 @@
 import { formatClock, type TrackState } from '../../data/select'
 import { CARD, LIFT, meters } from '../format'
-import { heading, secondsInZone, zoneLabel } from './model'
+import { heading, isInside, secondsInZone, zoneLabel } from './model'
+
+const LEVEL_TEXT = { watch: 'text-watch-ink', warning: 'text-warning-ink', danger: 'text-danger-ink' }
 
 export function Detail({ target, cpi_s }: { target: TrackState | undefined; cpi_s: number }) {
   if (!target) {
@@ -16,7 +18,10 @@ export function Detail({ target, cpi_s }: { target: TrackState | undefined; cpi_
     ['Hướng bay', heading(current.vx_mps, current.vy_mps)],
     ['Độ cao', meters(current.z_m)],
     ['Tốc độ', `${Math.hypot(current.vx_mps, current.vy_mps).toFixed(1)} m/s`],
-    [current.zone_kind === 'corridor' ? 'Trong hành lang' : 'Trong vùng', inZone_s === null ? '—' : `${inZone_s.toFixed(1)} s`],
+    // đã ở trong thì thời gian là số lớn phía trên, không lặp lại ở đây
+    ...(inZone_s === null
+      ? [[current.zone_kind === 'corridor' ? 'Trong hành lang' : 'Trong vùng', 'Chưa vào']]
+      : []),
   ]
   return (
     <section aria-labelledby="detail" className={`${CARD} ${LIFT} order-4 shrink-0 p-5 xl:order-none xl:min-h-0 xl:shrink xl:overflow-auto`}>
@@ -28,8 +33,19 @@ export function Detail({ target, cpi_s }: { target: TrackState | undefined; cpi_
           Mất dấu từ {formatClock(seen_s)}. Số liệu là lần cuối còn thấy.
         </p>
       )}
-      <p className="text-sm">Cách {zoneLabel(current)}</p>
-      <p className="font-mono text-5xl font-bold text-accent">{meters(current.distance_m)}</p>
+      {isInside(current) ? (
+        <>
+          <p data-testid="vị trí" className={`text-lg font-bold ${LEVEL_TEXT[current.level]}`}>
+            Đã ở trong {zoneLabel(current)}
+          </p>
+          <p className="font-mono text-5xl font-bold">{(inZone_s ?? 0).toFixed(1)} s</p>
+        </>
+      ) : (
+        <>
+          <p className="text-sm">Cách {zoneLabel(current)}</p>
+          <p className="font-mono text-5xl font-bold">{meters(current.distance_m)}</p>
+        </>
+      )}
       <dl>
         {rows.map(([name, value]) => (
           <div key={name} className="flex justify-between border-b border-line py-2.5 text-sm">

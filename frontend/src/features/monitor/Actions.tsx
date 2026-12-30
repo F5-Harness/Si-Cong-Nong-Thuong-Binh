@@ -1,5 +1,5 @@
 import type { Level } from '../../data/schema'
-import type { TrackState } from '../../data/select'
+import { formatClock, type TrackState } from '../../data/select'
 import { useRunStore } from '../../data/store'
 import { BUTTON, CARD, LIFT, PRIMARY } from '../format'
 import { markOf, nextTarget } from './model'
@@ -32,7 +32,7 @@ export function Actions({ target, states }: { target: TrackState; states: TrackS
           disabled={quiet || kind === 'ack'}
           onClick={() => mark(id, { kind: 'ack', level: current.level })}
         >
-          Xác nhận {id}
+          {kind === 'ack' ? `Đã xác nhận lúc ${formatClock(marks[id].t_s)}` : `Xác nhận ${id}`}
         </button>
         <button
           type="button"

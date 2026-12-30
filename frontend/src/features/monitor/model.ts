@@ -6,7 +6,7 @@ import type { TrackState } from '../../data/select'
 const rank = (level: Level) => LEVELS.indexOf(level)
 
 // Người trực đánh dấu; chỉ lưu trong phiên, không đổi mức của Python
-export type Mark = { kind: 'ack' | 'false'; level: Level }
+export type Mark = { kind: 'ack' | 'false'; level: Level; t_s: number } // t_s: lúc bấm, theo giờ bản ghi
 export type Marks = Readonly<Record<string, Mark>>
 
 // Đánh dấu chỉ áp cho mức lúc bấm trở xuống: mức tăng thì phải xem lại
@@ -133,12 +133,17 @@ function levelChanges(id: string, history: Sample[]): LevelEvent[] {
   return events
 }
 
-export function levelEvents(states: TrackState[]): LevelEvent[] {
+// Lần xác nhận chỉ hiện từ lúc bấm trở đi, để tua về trước không thấy việc chưa xảy ra
+export function levelEvents(states: TrackState[], marks: Marks = {}, now_s = Infinity): LevelEvent[] {
   return states
     .flatMap(({ id, history, lost, current }) => {
       const changes = levelChanges(id, history)
       if (lost) {
         changes.push({ t_s: current.t_s, id, level: current.level, text: 'mất dấu' })
+      }
+      const mark = marks[id]
+      if (mark?.kind === 'ack' && mark.t_s <= now_s) {
+        changes.push({ t_s: mark.t_s, id, level: mark.level, text: 'đã xác nhận' })
       }
       return changes
     })

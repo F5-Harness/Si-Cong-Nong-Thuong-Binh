@@ -27,14 +27,11 @@ const serveMock = () => {
   vi.stubGlobal('fetch', async (url: string) => Response.json(files[url]))
 }
 
-test('mặc định đọc mock và ghi rõ là mô phỏng, dữ liệu mẫu, vùng cấm tạm', async () => {
+test('mặc định đọc mock và ghi rõ là mô phỏng, vùng cấm minh họa', async () => {
   serveMock()
   render(<App />)
   expect(await screen.findByText('bản đồ')).toBeDefined()
-  expect(screen.getByText('Dữ liệu mô phỏng')).toBeDefined()
-  expect(screen.getByText('Dữ liệu mẫu (mock)')).toBeDefined()
-  expect(screen.getByText(/Vùng cấm tạm/)).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Phát lại' })).toHaveProperty('disabled', true)
+  expect(screen.getByText('Dữ liệu mô phỏng · vùng cấm minh họa')).toBeDefined()
 })
 
 test('chuyển sang Tín hiệu rồi quay lại vẫn giữ thời điểm và mục tiêu đang chọn', async () => {
@@ -43,7 +40,7 @@ test('chuyển sang Tín hiệu rồi quay lại vẫn giữ thời điểm và 
   expect(screen.getByRole('button', { name: 'Tín hiệu' }).getAttribute('aria-current')).toBe('page')
   expect(screen.queryByText('bản đồ')).toBeNull()
   expect(screen.getByText(/fixture không có bản đồ Range-Doppler/)).toBeDefined()
-  expect(screen.getByText('Dữ liệu mô phỏng')).toBeDefined()
+  expect(screen.getByText(/Dữ liệu mô phỏng/)).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Giám sát' }))
   expect(screen.getByText('01:00 / 01:00')).toBeDefined()
   expect(screen.getByRole('heading', { name: 'UAV-01 đang chọn' })).toBeDefined()
@@ -68,7 +65,8 @@ test('banner nêu số UAV khẩn và tự chọn mục tiêu ưu tiên', async 
   expect(banner.textContent).toContain('3 UAV khẩn')
   expect(banner.textContent).toContain('Ưu tiên: UAV-01 đã vào vùng cấm · còn 2 mục tiêu khác')
   expect(screen.getByRole('heading', { name: 'UAV-01 đang chọn' })).toBeDefined()
-  expect(row('UAV-30').textContent).toContain('Mất dấu')
+  expect(row('UAV-30').textContent).toMatch(/Mất dấu từ \d\d:\d\d/)
+  expect(row('UAV-30').textContent).not.toContain('Theo dõi')
 })
 
 test('mức Khẩn gợi ý theo quy trình và ghi rõ phạm vi PoC', async () => {
@@ -99,15 +97,21 @@ test('vùng quyết định mức là hành lang thì banner, thẻ chi tiết v
   at(45)
   expect(screen.getByRole('status').textContent).toContain('cách hành lang cất hạ cánh 50 m')
   expect(screen.getByText('Cách hành lang cất hạ cánh')).toBeDefined()
+  expect(screen.getByText('Trong hành lang')).toBeDefined()
+  expect(screen.getByText('Chưa vào')).toBeDefined()
   at(60)
   expect(screen.getByRole('status').textContent).toContain('đã vào hành lang cất hạ cánh')
-  expect(screen.getByText('Trong hành lang')).toBeDefined()
+  expect(screen.queryByText('Chưa vào')).toBeNull()
+  expect(screen.getByText('Đã ở trong hành lang cất hạ cánh')).toBeDefined()
+  expect(row('UAV-01').textContent).toContain('Trong vùng')
 })
 
 test('Xác nhận đổi trạng thái, banner sang mục chưa xác nhận, Kế tiếp chọn nó', async () => {
   await openAtEnd()
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận UAV-01' }))
   expect(row('UAV-01').textContent).toContain('Đã xác nhận')
+  expect(screen.getByRole('button', { name: 'Đã xác nhận lúc 01:00' })).toHaveProperty('disabled', true)
+  expect(screen.getByRole('button', { name: /01:00 UAV-01 đã xác nhận/ })).toBeDefined()
   expect(screen.getByRole('status').textContent).toContain('Ưu tiên: UAV-02')
   fireEvent.click(screen.getByRole('button', { name: 'Kế tiếp →' }))
   expect(screen.getByRole('heading', { name: 'UAV-02 đang chọn' })).toBeDefined()

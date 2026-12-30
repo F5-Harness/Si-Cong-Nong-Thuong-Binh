@@ -6,12 +6,11 @@ import { Signal } from './features/signal/Signal'
 import { MapView } from './map/MapView'
 
 const TAB =
-  'min-h-11 cursor-pointer rounded-full px-4 text-sm whitespace-nowrap xl:px-5 font-bold aria-[current=page]:bg-accent aria-[current=page]:text-on-accent disabled:cursor-default disabled:opacity-40'
+  'min-h-11 cursor-pointer rounded-full px-4 text-sm whitespace-nowrap xl:px-5 font-bold aria-[current=page]:bg-accent aria-[current=page]:text-on-accent'
 
 export default function App() {
   const [screen, setScreen] = useState<'monitor' | 'signal'>('monitor')
   const run = useRunStore((s) => s.run)
-  const isFixture = useRunStore((s) => s.isFixture)
   const error = useRunStore((s) => s.error)
   const setRun = useRunStore((s) => s.setRun)
   const fail = useRunStore((s) => s.fail)
@@ -59,9 +58,6 @@ export default function App() {
               {name}
             </button>
           ))}
-          <button type="button" disabled title="Sắp có" className={TAB}>
-            Phát lại
-          </button>
         </nav>
         <div className="absolute top-2 right-3 flex max-w-60 flex-wrap justify-end gap-x-3 text-[11px] min-[820px]:top-4 xl:top-6 xl:right-8 xl:max-w-[22rem] xl:gap-y-1 xl:text-xs text-muted">
           <p className="font-bold text-ink">
@@ -69,14 +65,8 @@ export default function App() {
               aria-hidden="true"
               className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none"
             />
-            Dữ liệu mô phỏng
+            Dữ liệu mô phỏng{run?.meta.mock && ' · vùng cấm minh họa'}
           </p>
-          {run?.meta.mock && (
-            <>
-              <p>Dữ liệu mẫu ({isFixture ? 'fixture' : 'mock'})</p>
-              <p>Vùng cấm tạm, chưa phải ranh thật</p>
-            </>
-          )}
         </div>
       </header>
 

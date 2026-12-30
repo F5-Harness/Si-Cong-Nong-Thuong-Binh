@@ -36,9 +36,9 @@ test.each([
   ['danger-ink', 'surface'],
   ['warning-ink', 'surface'],
   ['watch-ink', 'surface'],
-  ['on-level', 'danger'],
-  ['on-level', 'warning'],
-  ['on-level', 'watch'],
+  ['on-danger', 'danger'],
+  ['on-warning', 'warning'],
+  ['on-watch', 'watch'],
 ])('%s trên nền %s đạt tương phản ≥ 4.5:1', (fg, bg) => {
   expect(tokens[fg], `thiếu token --color-${fg}`).toBeDefined()
   expect(tokens[bg], `thiếu token --color-${bg}`).toBeDefined()

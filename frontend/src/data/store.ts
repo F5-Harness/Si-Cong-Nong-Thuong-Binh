@@ -16,7 +16,7 @@ interface State {
   setRun: (run: Run, isFixture: boolean) => void
   fail: (error: string) => void
   select: (id: string) => void
-  mark: (id: string, mark: Mark) => void
+  mark: (id: string, mark: Omit<Mark, 't_s'>) => void
   unmark: (id: string) => void
   seek: (t_s: number) => void
   advance: (dt_s: number) => void
@@ -45,7 +45,7 @@ export const useRunStore = create<State>()((set) => ({
     })),
   fail: (error) => set({ run: null, error, playing: false }),
   select: (selectedId) => set({ selectedId }),
-  mark: (id, mark) => set(({ marks }) => ({ marks: { ...marks, [id]: mark } })),
+  mark: (id, mark) => set(({ marks, t_s }) => ({ marks: { ...marks, [id]: { ...mark, t_s } } })),
   unmark: (id) =>
     set(({ marks }) => ({
       marks: Object.fromEntries(Object.entries(marks).filter(([key]) => key !== id)),

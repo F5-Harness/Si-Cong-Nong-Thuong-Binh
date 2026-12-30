@@ -87,3 +87,18 @@ test('fixture không có bản đồ thì hướng dẫn, không bịa dữ li�
   render(<Signal folder={null} />)
   expect(screen.getByText(/fixture không có bản đồ Range-Doppler/)).toBeDefined()
 })
+
+test('dữ liệu mẫu thì ghi rõ chưa chạy SVD; dữ liệu thật thì không ghi', async () => {
+  const { meta, raw, svd, detections } = signalFiles()
+  await open()
+  expect(screen.queryByText(/chưa chạy SVD/)).toBeNull()
+  cleanup()
+  const files = [{ ...meta, mock: true }, raw, svd, detections]
+  const names = ['meta', 'rd_raw', 'rd_svd', 'detections']
+  vi.stubGlobal('fetch', async (url: string) =>
+    Response.json(files[names.findIndex((name) => url.endsWith(`/${name}.json`))]),
+  )
+  render(<Signal folder="data/mock" />)
+  expect(await screen.findByText(/sinh sẵn, chưa chạy SVD/)).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'Sau SVD (minh họa)' })).toBeDefined()
+})

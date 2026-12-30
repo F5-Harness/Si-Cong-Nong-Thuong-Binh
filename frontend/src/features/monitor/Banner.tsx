@@ -4,6 +4,13 @@ import { useRunStore } from '../../data/store'
 import { meters } from '../format'
 import { byRisk, isInside, markOf, needsAck, zoneLabel } from './model'
 
+// biển đặc màu mức như biển báo sân bay; không có cảnh báo thì là thẻ trung tính
+const SIGN = {
+  danger: 'border-danger bg-danger text-on-danger',
+  warning: 'border-warning bg-warning text-on-warning',
+  watch: 'border-line bg-surface text-ink',
+}
+
 export function Banner({ states }: { states: TrackState[] }) {
   const marks = useRunStore((s) => s.marks)
   const live = states.filter((s) => !s.lost)
@@ -32,7 +39,7 @@ export function Banner({ states }: { states: TrackState[] }) {
   return (
     <section
       role="status"
-      className={`pointer-events-auto animate-rise rounded-card border px-4 py-3 xl:px-5 xl:py-4 backdrop-blur motion-reduce:animate-none ${LEVEL_INFO[tone].colors} ${tone === 'watch' ? 'border-line' : 'border-current'} ${tone === 'danger' ? 'shadow-glow' : 'shadow-card'}`}
+      className={`pointer-events-auto animate-rise border px-4 py-3 shadow-card motion-reduce:animate-none xl:px-5 xl:py-4 ${SIGN[tone]}`}
     >
       <p className="text-2xl font-extrabold xl:text-3xl uppercase">
         <span className={tone === 'watch' ? '' : 'animate-pulse motion-reduce:animate-none'}>
@@ -40,7 +47,7 @@ export function Banner({ states }: { states: TrackState[] }) {
         </span>{' '}
         {title}
       </p>
-      <p className="mt-1 text-sm text-ink">
+      <p className="mt-1 text-sm font-bold">
         {first
           ? `Ưu tiên: ${first.id} ${where}${group.length > 1 ? ` · còn ${group.length - 1} mục tiêu khác` : ''}`
           : group.length > 0
@@ -48,7 +55,7 @@ export function Banner({ states }: { states: TrackState[] }) {
             : `Đang theo dõi ${live.length} mục tiêu`}
       </p>
       {lost.map((s) => (
-        <p key={s.id} className="mt-1 text-sm text-ink">
+        <p key={s.id} className="mt-1 text-sm font-bold">
           {s.id} mất dấu khi đang {LEVEL_INFO[s.current.level].label}
         </p>
       ))}

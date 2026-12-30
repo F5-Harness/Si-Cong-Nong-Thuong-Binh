@@ -7,7 +7,7 @@ import { level, place } from './model'
 function draw(canvas: HTMLCanvasElement, map: RdMap) {
   const context = canvas.getContext('2d')
   if (!context) return
-  const stops: Rgb[] = ['canvas', 'accent', 'ink'].map(tokenRgb)
+  const stops: Rgb[] = ['canvas', 'muted', 'ink'].map(tokenRgb)
   const [columns, rows] = [map.doppler_hz.length, map.range_m.length]
   const image = context.createImageData(columns, rows)
   map.power_db.forEach((line, column) =>
@@ -69,7 +69,7 @@ export function RdPlot({ map, name, detections = [], selected, onSelect }: Props
               aria-pressed={i === selected}
               onClick={() => onSelect?.(i)}
               style={{ left: `${spot.left * 100}%`, top: `${spot.top * 100}%` }}
-              className="absolute size-7 -translate-1/2 cursor-pointer rounded-md border-2 border-warning aria-pressed:border-ink aria-pressed:ring-2 aria-pressed:ring-accent"
+              className="absolute size-7 -translate-1/2 cursor-pointer rounded-sm border-2 border-accent aria-pressed:border-4 aria-pressed:border-ink"
             >
               <span className="absolute top-1/2 left-full ml-1 -translate-y-1/2 rounded bg-surface px-1 font-mono font-bold text-ink">
                 {i + 1}
