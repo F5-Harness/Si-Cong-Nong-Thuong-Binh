@@ -30,6 +30,6 @@ export async function loadFromQuery(search: string): Promise<{ run: Run; isFixtu
     return { run: await loadRun(MOCK_FOLDER), isFixture: false }
   } catch (cause) {
     const reason = cause instanceof Error ? cause.message : String(cause)
-    throw new Error(`${reason}\n\nSinh mock run (cần PR #56, #61):\n${MOCK_COMMAND}`, { cause })
+    throw new Error(`${reason}\n\nSinh mock run bằng lệnh (chạy ở thư mục gốc repo):\n${MOCK_COMMAND}`, { cause })
   }
 }
