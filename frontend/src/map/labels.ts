@@ -21,7 +21,8 @@ const hit = (a: Box, b: Box) =>
   Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h
 
 // Chọn chỗ cho nhãn UAV quanh dấu của nó: dưới, trên, phải, trái. Mục đang chọn và nguy cơ cao
-// được chọn trước. `obstacles` là các dấu và vòng gom mà nhãn nên né. Hết chỗ thì bỏ nhãn (dấu UAV vẫn còn), trừ mục đang chọn và mục mất dấu.
+// được chọn trước. `obstacles` là các dấu và vòng gom mà nhãn nên né. Hết chỗ thì bỏ nhãn (dấu UAV vẫn còn),
+// trừ mục đang chọn, mục mất dấu và mục Khẩn: ba loại này luôn có nhãn, dù phải chạm nhau.
 export function placeLabels(
   states: TrackState[],
   text: (s: TrackState) => string,
@@ -47,7 +48,7 @@ export function placeLabels(
         return !placed.some((p) => hit(b, p)) && !marks.some((m) => m.id !== s.id && hit(b, m))
       }) ??
       spots.find((o) => !placed.some((p) => hit(box(o), p))) ??
-      (rank(s) < 0 ? BELOW : undefined)
+      (rank(s) <= RANK.danger ? BELOW : undefined)
     if (!spot) continue
     offsets.set(s.id, spot)
     placed.push(box(spot))

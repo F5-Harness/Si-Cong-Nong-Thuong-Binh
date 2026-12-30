@@ -26,11 +26,14 @@ test('nhãn né vòng gom nằm ngay dưới dấu UAV', () => {
   expect(offsets.get('UAV-01')).toEqual([0, -24])
 })
 
-test('hết chỗ thì bỏ bớt nhãn, nhưng giữ mục đang chọn và mục mất dấu', () => {
-  const crowd = Array.from({ length: 12 }, (_, i) => uav(`UAV-${i}`, i, 0))
-  crowd.push(uav('UAV-MAT', 3, 0, { lost: true }))
-  const offsets = place(crowd, 'UAV-11')
+test('hết chỗ thì bỏ bớt nhãn, nhưng giữ mục đang chọn, mục mất dấu và mọi mục Khẩn', () => {
+  const warning = { current: { level: 'warning' } }
+  const urgent = Array.from({ length: 12 }, (_, i) => uav(`UAV-K${i}`, i, 0))
+  const others = Array.from({ length: 12 }, (_, i) => uav(`UAV-C${i}`, i, 0, warning))
+  const crowd = [...others, ...urgent, uav('UAV-MAT', 3, 0, { ...warning, lost: true })]
+  const offsets = place(crowd, 'UAV-C11')
   expect(offsets.size).toBeLessThan(crowd.length)
-  expect(offsets.has('UAV-11')).toBe(true)
+  for (const { id } of urgent) expect(offsets.has(id), id).toBe(true)
+  expect(offsets.has('UAV-C11')).toBe(true)
   expect(offsets.has('UAV-MAT')).toBe(true)
 })
