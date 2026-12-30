@@ -101,9 +101,20 @@ def steering_vector(ch: dict[str, Any], source: ArrayLike) -> NDArray[np.complex
 
 
 def tone_phase(ch: dict[str, Any], tau: NDArray[np.float64]) -> NDArray[np.complex128]:
-    """Tính thừa số pha miền tần số ``exp(-j * 2 * pi * k * delta_f_SRS * tau)`` (mỗi tone ``k``)."""
-    k = np.arange(ch["num_tones"])
-    return np.exp(-2j * np.pi * k * ch["tone_spacing_hz"] * tau[..., np.newaxis])
+    """Tính pha theo tone ``exp(-j * 2 * pi * (k - (K - 1) / 2) * delta_f_SRS * tau)``.
+
+    ``carrier_hz`` là tâm băng, nên tone ``k`` lệch ``(k - (K - 1) / 2) * delta_f_SRS`` (Hz).
+
+    Args:
+        ch: Khối ``channel`` trong cấu hình, chứa ``num_tones`` và ``tone_spacing_hz``.
+        tau: Độ trễ đường truyền (s), hình dạng bất kỳ.
+
+    Returns:
+        Mảng phức hình dạng ``(*tau.shape, num_tones)``.
+    """
+    num_tones = ch["num_tones"]
+    offset_hz = (np.arange(num_tones) - (num_tones - 1) / 2) * ch["tone_spacing_hz"]
+    return np.exp(-2j * np.pi * offset_hz * tau[..., np.newaxis])
 
 
 def complex_normal(rng: np.random.Generator, shape: tuple[int, ...]) -> NDArray[np.complex128]:

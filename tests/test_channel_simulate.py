@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from scipy.constants import c
 
-from airguard.channel.simulate import simulate, steering_vector
+from airguard.channel.simulate import simulate, steering_vector, tone_phase
 from airguard.io.config import load_scenario
 
 OFF_AXIS_START = [600.0, 300.0, 120.0]
@@ -52,8 +52,7 @@ def theory(cfg, t, ue_id):
     r1, r2 = np.linalg.norm(from_ue), np.linalg.norm(from_gnb)
     baseline = np.linalg.norm(gnb - ue)
     range_rate = velocity @ (from_ue / r1 + from_gnb / r2)
-    center_hz = ch["carrier_hz"] + (ch["num_tones"] - 1) / 2 * ch["tone_spacing_hz"]
-    return baseline, r1 + r2 - baseline, -range_rate * center_hz / c
+    return baseline, r1 + r2 - baseline, -range_rate * ch["carrier_hz"] / c
 
 
 def sin_theta(ch, point):
@@ -98,6 +97,19 @@ def test_simulate_s1_doppler_stays_unaliased_and_positive_for_both_ues(cfg, ue_i
     _, signed_doppler_bin = echo_peak(range_doppler(h[ue_id]))
 
     assert 0 < signed_doppler_bin <= num_srs // 2 - 5
+
+
+@pytest.mark.parametrize("num_tones", [1, 2, 7, 1632])
+def test_tone_phase_is_centered_on_carrier(cfg, num_tones):
+    ch = {**cfg["channel"], "num_tones": num_tones}
+    tau = np.array([0.3e-6, 2.7e-6])
+
+    phase = tone_phase(ch, tau)
+
+    assert phase.shape == (2, num_tones)
+    np.testing.assert_allclose(phase * phase[:, ::-1], 1, rtol=1e-9)
+    step = np.exp(-2j * np.pi * ch["tone_spacing_hz"] * tau)[:, np.newaxis]
+    np.testing.assert_allclose(phase[:, 1:], phase[:, :-1] * step, rtol=1e-9)
 
 
 def test_steering_vector_rejects_source_at_gnb_and_zero_axis(cfg):
