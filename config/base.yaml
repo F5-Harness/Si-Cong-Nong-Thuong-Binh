@@ -40,6 +40,14 @@ dsp:               # @PasserineVKK: SVD, Range-Doppler, CFAR
     window: hann                # separable Hann window along tone and slow-time axes
     range_fft_size: 4096        # zero-padded range IFFT length (>= num_tones; bin spacing ~= 1.22 m)
     doppler_fft_size: 128       # slow-time Doppler FFT length (>= srs_per_cpi; bin spacing = 3.125 Hz)
+  detect:
+    clutter_method: gram_svd    # static clutter suppression: "gram_svd" (exact SVD via Gram+eigh) or "mean"
+    clutter_rank: 1             # dominant singular vectors removed by gram_svd (0 disables; E2 sweeps 0..3)
+    fft_dtype: complex64        # FFT precision after complex128 clutter suppression: "complex64" or "complex128"
+    min_snr_db: 12.0            # ASSUMPTION: peak SNR threshold above map noise floor (dB)
+    guard_range_bins: 8         # ASSUMPTION: guard half-width in range bins for noise floor and peak NMS
+    guard_doppler_bins: 4       # ASSUMPTION: guard half-width in Doppler bins for noise floor and peak NMS
+    max_peaks_per_ue: 1         # maximum detections emitted per UE per CPI (1 for single-UAV v1)
 
 tracker: {}        # @PasserineVKK: Gauss-Newton, EKF, Hungarian
 geofence: {}       # @PasserineVKK: GeoJSON files in data/geo/, alert thresholds

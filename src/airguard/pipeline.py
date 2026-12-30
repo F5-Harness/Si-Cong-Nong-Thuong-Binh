@@ -1,8 +1,7 @@
 """Nối 4 bước: ``simulate`` → ``detect`` → ``track`` → ``assess``.
 
-Hiện mọi bước lấy từ ``airguard.stubs`` (dữ liệu giả). Khi mô-đun thật có hàm cùng
-chữ ký, đổi dòng import tương ứng bên dưới, ví dụ
-``from airguard.channel.simulate import simulate``.
+``simulate`` và ``detect`` đã nối với mô-đun thật (``airguard.channel.simulate``,
+``airguard.dsp.detect``); ``track`` và ``assess`` hiện dùng tạm ``airguard.stubs``.
 """
 
 from __future__ import annotations
@@ -12,8 +11,10 @@ from typing import Any
 
 import numpy as np
 
+from airguard.channel.simulate import simulate
+from airguard.dsp.detect import detect
 from airguard.io.config import cpi_duration_s, num_cpis
-from airguard.stubs import assess, detect, simulate, track
+from airguard.stubs import assess, track
 from airguard.types import Alert, Detection, Track
 
 
