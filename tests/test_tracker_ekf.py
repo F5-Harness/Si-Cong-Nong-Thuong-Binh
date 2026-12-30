@@ -16,6 +16,7 @@ from airguard.tracker.ekf import (
     _ekf_update,
     _load_geometry,
     _load_tracker_params,
+    _make_track_at_cpi_end,
     _transition_matrices,
 )
 from airguard.types import Detection, Track
@@ -440,10 +441,11 @@ class TestTrackLifecycleAndRobustness:
             eigvals = np.linalg.eigvalsh(p_cov)
             assert float(eigvals.min()) > 0.0
 
-    def test_altitude_stays_non_negative_under_long_range_doppler_bias(self) -> None:
-        """Constrained EKF state projection prevents underground mirror flip at 1.8 km range."""
+    def test_altitude_avoids_underground_mirror_flip_under_long_range_doppler_bias(self) -> None:
+        """Constrained EKF update keeps mid-CPI altitude in [0, max_altitude_m] without clipping output."""
         cfg = load_scenario("S1")
         cpi_s = cpi_duration_s(cfg)
+        half_cpi_s = 0.5 * cpi_s
         gnb_m, ues_m, e_axis, _ = _load_geometry(cfg)
         p0 = np.array([1250.0, 1250.0, 100.0])
         v0 = np.array([-7.0, 0.0, 0.0])
@@ -464,8 +466,22 @@ class TestTrackLifecycleAndRobustness:
                 )
         tracks = track(dets, cfg)
         assert len(tracks) == 100
-        assert min(tr.z for tr in tracks) >= 0.0
-        assert max(tr.z for tr in tracks) <= cfg["tracker"]["max_altitude_m"]
+        # Mid-CPI posterior state (tr.z - 0.5 * T * tr.vz) stays inside physical bounds
+        # without silently clipping the linearly propagated end-CPI track output.
+        z_mids = [tr.z - half_cpi_s * tr.vz for tr in tracks]
+        assert min(z_mids) >= -1e-12
+        assert max(z_mids) <= cfg["tracker"]["max_altitude_m"] + 1e-12
+        assert min(tr.z for tr in tracks) > -5.0
+
+    def test_make_track_at_cpi_end_propagates_without_silent_altitude_clip(self) -> None:
+        """End-CPI output must propagate linearly without silently clipping altitude z."""
+        x_low = np.array([100.0, 200.0, 0.2, 1.0, -2.0, -5.0], dtype=np.float64)
+        tr_low = _make_track_at_cpi_end(0, 3, x_low, half_cpi_s=0.16)
+        assert tr_low.z == pytest.approx(0.2 + 0.16 * (-5.0), abs=1e-12)
+
+        x_high = np.array([100.0, 200.0, 499.8, 0.0, 0.0, 5.0], dtype=np.float64)
+        tr_high = _make_track_at_cpi_end(1, 4, x_high, half_cpi_s=0.16)
+        assert tr_high.z == pytest.approx(499.8 + 0.16 * 5.0, abs=1e-12)
 
     def test_mahalanobis_gate_single_ue_outlier_drops_without_fabricating(self) -> None:
         cfg = load_scenario("S1")
