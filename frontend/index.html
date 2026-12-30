@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      document.documentElement.dataset.theme = 'light'
+      try {
+        const wanted = new URLSearchParams(location.search).get('theme') ?? localStorage.getItem('theme')
+        if (wanted === 'dark') document.documentElement.dataset.theme = 'dark'
+      } catch {
+        // trình duyệt chặn bộ nhớ: giữ nền sáng, nút đổi vẫn dùng được
+      }
+    </script>
     <title>AirGuard 5G</title>
   </head>
   <body>

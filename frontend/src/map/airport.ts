@@ -8,6 +8,7 @@ import {
   TextLayer,
 } from '@deck.gl/layers'
 import { ScenegraphLayer } from '@deck.gl/mesh-layers'
+import { PaintedScenegraphLayer } from './PaintedScenegraphLayer'
 import type { Meta } from '../data/schema'
 import props from './airport-props.json'
 import { tokenRgb } from './colors'
@@ -213,6 +214,7 @@ const SCENE = {
   lamp: [255, 188, 118] as Xyz, // đèn natri, ngả cam để không lẫn màu Cảnh báo
   threshold: [70, 235, 150] as Xyz, // đèn thềm đường băng
 }
+const DAY_SHADOW: Xyz = [150, 164, 184] // bóng đổ trên nền sáng
 const lightRgb = (kind: RunwayLight['kind']): Xyz =>
   kind === 'threshold' ? SCENE.threshold : kind === 'edge' ? SCENE.paint : SCENE.lamp
 
@@ -281,7 +283,7 @@ function cached(airport: Airport) {
 }
 
 // Lớp phẳng của sân bay, vẽ trước vòng tầm và vùng cấm
-export function airportGround(airport: Airport): Layer[] {
+export function airportGround(airport: Airport, day = false): Layer[] {
   const data = cached(airport)
   const meters = metersFrom(airport.anchor)
   return [
@@ -289,7 +291,7 @@ export function airportGround(airport: Airport): Layer[] {
       id: 'airport-aprons',
       data: airport.aprons,
       getPolygon: (d) => d.polygon,
-      getFillColor: blend('surface', 'line', 0.35),
+      getFillColor: tokenRgb('scene-apron'),
       stroked: false,
       parameters: flat,
     }),
@@ -297,7 +299,7 @@ export function airportGround(airport: Airport): Layer[] {
       id: 'airport-taxiways',
       data: airport.taxiways,
       getPath: (d) => d.path,
-      getColor: tokenRgb('line'),
+      getColor: tokenRgb('scene-taxiway'),
       getWidth: 18,
       widthMinPixels: 1,
       jointRounded: true,
@@ -307,7 +309,7 @@ export function airportGround(airport: Airport): Layer[] {
       id: 'airport-runways',
       data: airport.runways,
       getPath: (d) => d.path,
-      getColor: SCENE.asphalt,
+      getColor: tokenRgb('scene-runway'),
       getWidth: (d) => d.width_m,
       widthMinPixels: 4,
       parameters: flat,
@@ -316,7 +318,7 @@ export function airportGround(airport: Airport): Layer[] {
       id: 'airport-markings',
       data: data.markings,
       getPolygon: (d) => d,
-      getFillColor: [...SCENE.paint, 210],
+      getFillColor: [...tokenRgb('scene-marking'), 210],
       stroked: false,
       parameters: flat,
     }),
@@ -346,7 +348,7 @@ export function airportGround(airport: Airport): Layer[] {
       getPosition: (d) => d.position,
       getRadius: 1.3,
       radiusMinPixels: 0.8,
-      getFillColor: (d) => lightRgb(d.kind),
+      getFillColor: (d) => (day ? tokenRgb('scene-light') : lightRgb(d.kind)),
       parameters: flat,
     }),
     new TextLayer<ReturnType<typeof runwayDesignators>[number]>({
@@ -359,7 +361,7 @@ export function airportGround(airport: Airport): Layer[] {
       getSize: 26,
       sizeUnits: 'meters',
       sizeMinPixels: 10,
-      getColor: SCENE.paint,
+      getColor: tokenRgb('scene-marking'),
       fontWeight: 700,
       parameters: flat,
     }),
@@ -368,15 +370,15 @@ export function airportGround(airport: Airport): Layer[] {
 
 // Khối nổi: nhà ga, hangar, đài và máy bay đỗ nằm trong airport.glb (scripts/build_airport.py);
 // nhà xung quanh chỉ dựng khối thấp, mờ
-export function airportSolids(airport: Airport): Layer[] {
+export function airportSolids(airport: Airport, day = false): Layer[] {
   const fill: Record<'inside' | 'outside', [number, number, number, number]> = {
-    inside: [...tokenRgb('line'), 240],
-    outside: [...tokenRgb('surface'), 200],
+    inside: [...tokenRgb('scene-block'), 240],
+    outside: [...tokenRgb('scene-city'), 200],
   }
   const data = cached(airport)
   const meters = metersFrom(airport.anchor)
   const shadow = {
-    getColor: SCENE.shadow,
+    getColor: day ? DAY_SHADOW : SCENE.shadow,
     _lighting: 'flat' as const,
     parameters: { depthCompare: 'always' as const, depthWriteEnabled: false },
   }
@@ -391,7 +393,9 @@ export function airportSolids(airport: Airport): Layer[] {
       getElevation: (d) => d.height_m,
       getFillColor: (d) => fill[d.kind as 'inside' | 'outside'],
       // khối dựng sáng hơn mô hình dưới cùng một nguồn sáng, nên hạ độ phản xạ
-      material: { ambient: 0.35, diffuse: 0.22, shininess: 4, specularColor: [10, 14, 20] },
+      material: day
+        ? { ambient: 0.27, diffuse: 0.15, shininess: 4, specularColor: [10, 14, 20] }
+        : { ambient: 0.35, diffuse: 0.22, shininess: 4, specularColor: [10, 14, 20] },
     }),
     ...['airport', 'airport-bridges'].map(
       (name) =>
@@ -420,7 +424,8 @@ export function airportSolids(airport: Airport): Layer[] {
       ['airport-ribs', 'airport-ribs'],
     ].map(
       ([id, name]) =>
-        new ScenegraphLayer<LonLat>({
+        new PaintedScenegraphLayer<LonLat>({
+          day,
           id,
           data: data.anchor,
           getPosition: (d) => d,
@@ -430,8 +435,9 @@ export function airportSolids(airport: Airport): Layer[] {
         }),
     ),
     // một mô hình (máy bay và xe phục vụ quanh nó) vẽ lặp ở mọi chỗ đỗ
-    new ScenegraphLayer<Stand>({
+    new PaintedScenegraphLayer<Stand>({
       ...meters,
+      day,
       id: 'aircraft',
       data: stands,
       getPosition: (d) => [d.x, d.y, 0],
@@ -439,8 +445,9 @@ export function airportSolids(airport: Airport): Layer[] {
       getTransformMatrix: (d) => modelMatrix(d.heading_deg, d.scale),
       _lighting: 'pbr',
     }),
-    new ScenegraphLayer<number[]>({
+    new PaintedScenegraphLayer<number[]>({
       ...meters,
+      day,
       id: 'trees',
       data: props.trees,
       getPosition: ([x, y]) => [x, y, 0],
@@ -481,7 +488,7 @@ export function gnbScale(zoom: number | null) {
 const GNB_HEADING_DEG = 20 // xoay cho thấy hai mặt tháp và hai sector ở góc camera của video
 const GNB_MODEL_HEIGHT_M = 25 // độ cao tâm ăng-ten trong gnb-tower.glb
 
-export function gnbTower(meta: Meta, meters: MeterProps, zoom: number | null): Layer[] {
+export function gnbTower(meta: Meta, meters: MeterProps, zoom: number | null, day = false): Layer[] {
   const [gx, gy, gz] = meta.gnb_m
   const base = {
     ...meters,
@@ -505,12 +512,13 @@ export function gnbTower(meta: Meta, meters: MeterProps, zoom: number | null): L
       ...base,
       id: 'gnb-shadow',
       getTransformMatrix: shadowMatrix(GNB_HEADING_DEG),
-      getColor: SCENE.shadow,
+      getColor: day ? DAY_SHADOW : SCENE.shadow,
       _lighting: 'flat',
       parameters: { depthCompare: 'always', depthWriteEnabled: false },
     }),
-    new ScenegraphLayer<Xyz>({
+    new PaintedScenegraphLayer<Xyz>({
       ...base,
+      day,
       id: 'gnb-tower',
       getTransformMatrix: modelMatrix(GNB_HEADING_DEG),
       _lighting: 'pbr',
@@ -566,6 +574,9 @@ export function runSolids(
       getPixelOffset: [0, 16],
       characterSet: 'auto',
       fontFamily: 'Be Vietnam Pro, sans-serif',
+      background: true,
+      getBackgroundColor: [...tokenRgb('surface'), 200],
+      backgroundPadding: [5, 2],
       parameters: flat,
     }),
     new TextLayer<{ text: string; position: Xyz }>({

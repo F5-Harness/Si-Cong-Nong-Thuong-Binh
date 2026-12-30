@@ -8,6 +8,8 @@ import type { Meta, Run } from '../data/schema'
 import { formatClock, type Point, type TrackState } from '../data/select'
 import { clusterWatch, metersPerPixel, ringsVisible, type Cluster } from './cluster'
 import { tokenRgb } from './colors'
+import type { Theme } from '../theme'
+import { GlowLayer } from './GlowLayer'
 
 export function buildLayers(
   run: Run,
@@ -20,6 +22,7 @@ export function buildLayers(
   airport: Airport | null = null,
   showCorridor = false,
   warmUp = false,
+  theme: Theme = 'dark',
 ): Layer[] {
   const { lon_deg, lat_deg } = run.meta.origin
   // Toạ độ mục tiêu là mét ENU quanh origin, không cần đổi sang kinh vĩ độ
@@ -123,7 +126,7 @@ export function buildLayers(
     billboard: tilted,
     filled: false,
     stroked: true,
-    getLineColor: tokenRgb('accent'),
+    getLineColor: tokenRgb(theme === 'light' ? 'ink' : 'accent'),
     getLineWidth: 2,
     lineWidthUnits: 'pixels',
   })
@@ -137,11 +140,11 @@ export function buildLayers(
     getPosition: (s) => s.position,
     getText: (s) => LEVEL_INFO[s.current.level].symbol,
     getColor: (s) => [...tokenRgb(s.current.level), s.lost ? 110 : 255],
-    // góc 3D: dấu to và có viền tối để không chìm vào sân bay
+    // góc 3D: dấu to và có viền để không chìm vào sân bay; nền sáng luôn viền tối vì ◆ vàng nhạt trên nền trắng
     getSize: (s) => (s.id === selectedId ? (tilted ? 40 : 30) : tilted ? 30 : 22),
-    fontSettings: tilted ? { sdf: true, fontSize: 96, buffer: 12, radius: 16 } : {},
-    outlineWidth: tilted ? 6 : 0,
-    outlineColor: [...tokenRgb('canvas'), 255],
+    fontSettings: tilted || theme === 'light' ? { sdf: true, fontSize: 96, buffer: 12, radius: 16 } : {},
+    outlineWidth: tilted ? 6 : theme === 'light' ? 4 : 0,
+    outlineColor: [...tokenRgb(theme === 'light' ? 'ink' : 'canvas'), 255],
     characterSet: Object.values(LEVEL_INFO).map((v) => v.symbol),
     pickable: true,
     onClick: ({ object }) => object && onSelect(object.id),
@@ -186,7 +189,7 @@ export function buildLayers(
     getRadius: (r) => r,
     filled: false,
     stroked: true,
-    getLineColor: [...tokenRgb('accent'), 45],
+    getLineColor: theme === 'light' ? [...tokenRgb('muted'), 90] : [...tokenRgb('accent'), 45],
     getLineWidth: 1,
     lineWidthUnits: 'pixels',
     parameters: onTop,
@@ -198,7 +201,8 @@ export function buildLayers(
     data: [{ text: 'gNB', y: gy }, ...RING_RADII_M.map((r) => ({ text: `${r} m`, y: gy + r }))],
     getPosition: (d) => [gx, d.y, 0],
     getText: (d) => d.text,
-    getColor: [...tokenRgb('muted'), 190],
+    // nền sáng: chữ mờ thì dưới 4,5:1
+    getColor: [...tokenRgb('muted'), theme === 'light' ? 255 : 190],
     getSize: 11,
     fontFamily: 'JetBrains Mono, monospace',
   })
@@ -236,13 +240,13 @@ export function buildLayers(
   const scene = { visible: tilted || warmUp, opacity: tilted ? 1 : 0 }
   // dấu UAV vẽ sau nhãn để nhãn của mục tiêu khác không che mất mức cảnh báo
   // sân bay 3D chỉ hiện khi nghiêng; góc nhìn phẳng giữ nguyên
-  return [
+  const layers = [
     ...(airport ? airportGround(airport).map((l) => l.clone(scene)) : []),
     rings,
     ringLabels,
     zones,
-    ...(airport ? airportSolids(airport).map((l) => l.clone(scene)) : []),
-    ...gnbTower(run.meta, meters, zoom).map((l) => l.clone(scene)),
+    ...(airport ? airportSolids(airport, theme === 'light').map((l) => l.clone(scene)) : []),
+    ...gnbTower(run.meta, meters, zoom, theme === 'light').map((l) => l.clone(scene)),
     ...(tilted
       ? runSolids(
           run.meta,
@@ -261,4 +265,9 @@ export function buildLayers(
     labels,
     markers,
   ]
+  // đổi giao diện thì mọi màu đã nạp lên GPU phải tính lại
+  // quầng sáng cộng màu chỉ thấy trên nền tối
+  return layers
+    .filter((l) => theme === 'dark' || !(l instanceof GlowLayer))
+    .map((l) => l.clone({ updateTriggers: { ...l.props.updateTriggers, all: theme } }))
 }

@@ -14,7 +14,7 @@ Giá trị màu, font, bo góc nằm ở một chỗ: [frontend/src/index.css](.
 | `accent`, `on-accent` | Nút chính, viền focus, mục đang chọn; chữ trên nền `accent` |
 | `<mức>` | Điểm, đường trên bản đồ |
 | `<mức>-soft`, `<mức>-ink` | Nền và chữ của nhãn mức |
-| `on-level` | Chữ trên nền đặc `<mức>` |
+| `on-danger`, `on-warning`, `on-watch` | Chữ trên nền đặc của từng mức |
 
 `<mức>` là `watch`, `warning`, `danger`.
 
@@ -29,6 +29,15 @@ Mỗi mức khác nhau ở cả chữ, hình và màu. Hiển thị bằng compo
 | `danger` | Khẩn | tam giác, đỏ |
 
 Tương phản chữ phải từ 4.5:1. `frontend/src/tokens.test.ts` kiểm tra mọi cặp màu chữ/nền; thêm cặp mới thì thêm vào test.
+
+## Nền sáng và nền tối
+
+Giao diện có hai bộ màu, chuyển bằng nút trên thanh chọn màn hình. Mặc định nền sáng; lựa chọn lưu trong trình duyệt, `?theme=dark` hoặc `?theme=light` trên địa chỉ thắng lựa chọn đã lưu, và bị bỏ khỏi địa chỉ khi bấm nút. Hai kiểu bản đồ nền được tải sẵn lúc mở trang.
+
+* Bộ tối nằm trong `@theme`; bộ sáng ghi đè bằng `:root[data-theme='light']`. Thêm token thì khai ở cả hai.
+* Token `--color-scene-*` chỉ dùng cho mặt đất và khối nhà của cảnh 3D.
+* Màu ban ngày của mô hình `.glb` nằm ở `frontend/src/map/dayPaint.ts`, cùng tên và thứ tự với `palette()` trong `frontend/scripts/build_airport.py`.
+* Bộ sáng là bộ màu C (nền xám trung tính, màu đậm chỉ dành cho bất thường). Vàng Cảnh báo trên nền sáng chỉ đạt khoảng 2,7:1, nên dấu trên bản đồ sáng có viền `ink`; luôn kèm chữ và hình ▲ ◆ ●, vì đỏ và vàng khó phân biệt hơn với người mù màu lục.
 
 ## Màu vùng trên bản đồ
 
@@ -51,8 +60,8 @@ Tô theo mức mà vùng gây ra: vùng cấm bay (`kind: no_fly`) dùng màu `w
 ## Khoảng cách và hình khối
 
 * Khoảng cách theo thang 4 px của Tailwind: trong thẻ `p-5`, giữa các phần tử `gap-2` đến `gap-4`, lề màn hình `p-8`.
-* Thẻ: `rounded-card`, `border-line`, `shadow-card`. Nhãn và nút: `rounded-full`.
-* Banner Khẩn dùng `shadow-glow`. Thẻ trượt vào bằng `animate-rise`.
+* Thẻ, tab và nút: `rounded-card` (4 px), viền `border-line`; thẻ thêm `shadow-card`. Nhãn mức: `rounded-full`.
+* Không dùng quầng phát sáng hay kính mờ. Thẻ trượt vào bằng `animate-rise`.
 * Mọi chuyển động phải tắt được khi hệ điều hành bật giảm chuyển động (`motion-reduce:`).
 
 ## Chạy

@@ -170,3 +170,11 @@ test('màu vùng theo mức mà vùng gây ra: cấm bay vàng, hành lang và v
   // vùng một lớp (mock): vào vùng là Khẩn
   expect(rgb(undefined)).toEqual([2, 2, 2])
 })
+
+test('đổi giao diện thì mọi lớp phải tính lại màu', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    const all = buildLayers(run, states, null, () => {}, null, () => {}, true, null, true, false, theme)
+    expect(all.length).toBeGreaterThan(0)
+    for (const layer of all) expect(layer.props.updateTriggers.all, layer.id).toBe(theme)
+  }
+})

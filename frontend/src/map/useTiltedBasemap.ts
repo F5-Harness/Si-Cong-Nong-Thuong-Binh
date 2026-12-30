@@ -8,31 +8,37 @@ import { tokenRgb } from './colors'
 export function useTiltedBasemap(map: MapInstance | null, tilted: boolean) {
   useEffect(() => {
     if (!map || !tilted) return
-    const [canvas, surface] = [tokenRgb('canvas'), tokenRgb('surface')]
-    const blend = (a: number[], b: number[], t: number) =>
-      `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * t)).join(', ')})`
-    // mảng tô (nước, cây, nhà) và đường cùng tông xanh, nếu không còn lại những mảng nâu xám
-    type Paint = 'background-color' | 'fill-color' | 'fill-extrusion-color' | 'line-color'
-    const paint: Record<string, [Paint, string]> = {
-      background: ['background-color', blend(canvas, surface, 0.5)],
-      fill: ['fill-color', blend(surface, surface, 0)],
-      'fill-extrusion': ['fill-extrusion-color', blend(surface, surface, 0)],
-      line: ['line-color', blend(surface, tokenRgb('line'), 0.35)],
-    }
-    const undo: [string, () => void][] = []
-    for (const { id, type } of map.getStyle().layers) {
-      if (type === 'symbol' || id.startsWith('aeroway')) {
-        const before = map.getLayoutProperty(id, 'visibility') ?? 'visible'
-        map.setLayoutProperty(id, 'visibility', 'none')
-        undo.push([id, () => map.setLayoutProperty(id, 'visibility', before)])
-      } else if (paint[type]) {
-        const [property, color] = paint[type]
-        const before = map.getPaintProperty(id, property)
-        map.setPaintProperty(id, property, color)
-        undo.push([id, () => map.setPaintProperty(id, property, before)])
+    let undo: [string, () => void][] = []
+    const apply = () => {
+      const color = (name: string) => `rgb(${tokenRgb(`scene-${name}`).join(', ')})`
+      type Paint = 'background-color' | 'fill-color' | 'fill-extrusion-color' | 'line-color'
+      const paint: Record<string, [Paint, string]> = {
+        background: ['background-color', color('ground')],
+        fill: ['fill-color', color('land')],
+        'fill-extrusion': ['fill-extrusion-color', color('land')],
+        line: ['line-color', color('road')],
+      }
+      undo = []
+      for (const { id, type } of map.getStyle().layers) {
+        if (type === 'symbol' || id.startsWith('aeroway')) {
+          const before = map.getLayoutProperty(id, 'visibility') ?? 'visible'
+          map.setLayoutProperty(id, 'visibility', 'none')
+          undo.push([id, () => map.setLayoutProperty(id, 'visibility', before)])
+        } else if (paint[type]) {
+          const [property, color] = paint[type]
+          const before = map.getPaintProperty(id, property)
+          map.setPaintProperty(id, property, color)
+          undo.push([id, () => map.setPaintProperty(id, property, before)])
+        }
       }
     }
-    // style nền có thể đã đổi (mất mạng): lớp không còn thì bỏ qua
-    return () => undo.forEach(([id, restore]) => map.getLayer(id) && restore())
+    apply()
+    // đổi style (đổi giao diện) làm mất các ghi đè: tô lại trên style mới, bỏ các bước trả lại của style cũ
+    map.on('style.load', apply)
+    // lớp không còn thì bỏ qua
+    return () => {
+      map.off('style.load', apply)
+      undo.forEach(([id, restore]) => map.getLayer(id) && restore())
+    }
   }, [map, tilted])
 }
