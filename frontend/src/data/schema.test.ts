@@ -8,13 +8,18 @@ const parse = (breakIt: (files: any) => void = () => {}) => {
   return parseRun(files.meta, files.tracks, files.alerts)
 }
 
-test.each([1, 30] as const)('fixture %i UAV đúng hợp đồng v2', (count) => {
+test.each([1, 30] as const)('fixture %i UAV đúng hợp đồng v3', (count) => {
   const files = fixtureFiles(count)
   expect(parseRun(files.meta, files.tracks, files.alerts).tracks).toHaveLength(count)
 })
 
 test('ghép track với alert theo (cpi, track_id), không phụ thuộc thứ tự dòng', () => {
   expect(parse((f) => f.alerts.reverse())).toEqual(parse())
+})
+
+test('dòng track có cột tùy chọn cov (schema 3) vẫn đọc được như dòng không có', () => {
+  const cov = Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, j) => +(i === j)))
+  expect(parse((f) => f.tracks.forEach((t: any) => (t.cov = cov)))).toEqual(parse())
 })
 
 test('mức của Python được đổi sang tên hiển thị', () => {
@@ -44,6 +49,7 @@ test('canh_bao được phép đi kèm distance_m = 0', () => {
 
 test.each([
   ['schema_version 1', (f: any) => (f.meta.schema_version = 1), /schema_version/],
+  ['schema_version 2 (trước #71)', (f: any) => (f.meta.schema_version = 2), /schema_version/],
   ['thiếu cột', (f: any) => delete f.tracks[0].x, /tracks\.json[\s\S]*x/],
   ['sai kiểu', (f: any) => (f.tracks[0].x = '1'), /tracks\.json/],
   ['mức cảnh báo lạ', (f: any) => (f.alerts[0].level = 'danger'), /alerts\.json/],
