@@ -174,10 +174,16 @@ class TestLocalize3D:
         assert np.all(np.isfinite(v_hat))
 
     def test_low_altitude_below_gnb_avoids_upper_mirror_trap(self) -> None:
+        """Low-altitude target below gNB (z=10 m < 25 m) in a unique-root region converges cleanly.
+
+        Note: at [450, 320, 10] the 2-UE (r_bi0, r_bi1, theta) system has two exact zero-residual
+        positive roots (z=10.0 m and mirror z=33.95 m), making tie-breaking 1-ULP dependent;
+        [300, -100, 10] has a unique positive-altitude root while still below gNB height.
+        """
         cfg = load_scenario("S1")
         gnb_m, ues_m, e_axis, r_max_m = _load_geometry(cfg)
         params = _load_tracker_params(cfg)
-        p_true = np.array([450.0, 320.0, 10.0], dtype=np.float64)
+        p_true = np.array([300.0, -100.0, 10.0], dtype=np.float64)
         v_true = np.array([-3.0, -4.0, 0.0], dtype=np.float64)
         h_vec, _ = measurement_model(np.concatenate([p_true, v_true]), ues_m, gnb_m, e_axis, [0, 1])
         dets = {
