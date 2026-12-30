@@ -9,7 +9,7 @@ GeoJSON ranh giới sân bay và đường băng quanh Cảng hàng không quố
 ## Tệp trong thư mục
 
 - `tsn.geojson` (~23 KB): `FeatureCollection` gồm 3 đối tượng trích trực tiếp từ OpenStreetMap:
-  - `TSN-AERODROME` (`Polygon`, 223 đỉnh): ranh giới Cảng hàng không quốc tế Tân Sơn Nhất (`VVTS` / `SGN`).
+  - `TSN-AERODROME` (`Polygon`, 222 đỉnh): ranh giới Cảng hàng không quốc tế Tân Sơn Nhất (`VVTS` / `SGN`).
   - `TSN-RWY-07L-25R` (`LineString`, 13 đỉnh): đường băng `07L/25R` (3048 m × 46 m).
   - `TSN-RWY-07R-25L` (`LineString`, 19 đỉnh): đường băng `07R/25L` (3800 m × 46 m).
 
@@ -19,5 +19,5 @@ GeoJSON ranh giới sân bay và đường băng quanh Cảng hàng không quố
   - Ranh giới sân bay: `way/54242195` (`aeroway=aerodrome`, `icao=VVTS`, `iata=SGN`, `ele=10`).
   - Đường băng `07R/25L`: `way/54242256` (`aeroway=runway`, `length=3800`, `width=46`, `ele=10`).
   - Đường băng `07L/25R`: `way/60946402` (`aeroway=runway`, `length=3048`, `width=46`, `ele=10`).
-- **Truy xuất:** Overpass API (`https://overpass.kumi.systems/api/interpreter`), ngày `2026-12-24`.
+- **Truy xuất:** Overpass API (`https://overpass.kumi.systems/api/interpreter`), ngày `2026-12-24`. Ranh giới sân bay cập nhật lại ngày `2026-12-30` qua `api.openstreetmap.org` theo `way/54242195` phiên bản 71: bản cũ có hai điểm đặt sai hơn 700 m, cắt một vệt nhọn vào trong sân bay.
 - **Ghi chú phạm vi:** Ranh giới trong `tsn.geojson` là ranh giới địa lý sân bay và tim hai đường băng từ OpenStreetMap dùng cho PoC mô phỏng (giả định A5 trong đề cương); tệp hiện chưa chứa đa giác hành lang cất hạ cánh 3D (hành lang 3D sẽ được dựng từ hai đường băng này trong #84). Khi có dữ liệu hành lang cấm bay chính thức của cơ quan hàng không, thay thế đa giác tương ứng mà không phải đổi mã chuyển đổi tọa độ.
