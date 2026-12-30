@@ -153,12 +153,12 @@ function SignalView({ run }: { run: SignalRun }) {
       ) : (
         <>
           <div className="grid min-h-80 flex-1 gap-4 lg:grid-cols-2">
-            <MapCard title="Trước SVD" note="Vệt sáng ở Doppler 0 là nền tĩnh">
+            <MapCard title="Trước SVD" note="Vệt dọc ở Doppler 0 là nền tĩnh">
               <RdPlot map={frame.raw} name="Bản đồ Range-Doppler trước SVD" />
             </MapCard>
             <MapCard
               title="Sau SVD"
-              note={svdOn ? 'Nền tĩnh đã khử, khung vàng là phát hiện' : 'SVD đang tắt'}
+              note={svdOn ? 'Nền tĩnh đã khử, ô đánh số là phát hiện' : 'SVD đang tắt'}
             >
               {svdOn ? (
                 <RdPlot

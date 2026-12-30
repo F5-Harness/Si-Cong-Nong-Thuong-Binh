@@ -22,11 +22,14 @@
   --color-watch: #60a5fa;
   --color-watch-soft: #0c2247;
   --color-watch-ink: #7ab8ff;
-  --color-on-level: #04121f;
+  --color-on-danger: #04121f;
+  --color-on-warning: #04121f;
+  --color-on-watch: #04121f;
 
-  --radius-card: 1.125rem;
-  --shadow-card: 0 24px 60px rgb(0 0 0 / 0.6);
-  --shadow-glow: 0 0 48px rgb(255 45 85 / 0.45), 0 24px 60px rgb(0 0 0 / 0.6);
+  --radius-card: 0.25rem;
+  --shadow-card: 0 24px 60px var(--shadow-ink);
+  /* banner Khẩn không còn phát sáng; giữ tên để class cũ vẫn có bóng */
+  --shadow-glow: 0 24px 60px var(--shadow-ink);
 
   --animate-rise: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
@@ -36,6 +39,62 @@
       transform: translateY(28px) scale(0.96);
     }
   }
+}
+
+:root {
+  color-scheme: dark;
+  --shadow-ink: rgb(0 0 0 / 0.6);
+
+  /* cảnh 3D: chỉ tokenRgb đọc, không sinh class Tailwind */
+  --color-scene-ground: #081325;
+  --color-scene-land: #0b1a33;
+  --color-scene-road: #122542;
+  --color-scene-apron: #122542;
+  --color-scene-taxiway: #1e3a5f;
+  --color-scene-runway: #050b16;
+  --color-scene-marking: #e6f1ff;
+  --color-scene-light: #e6f1ff;
+  --color-scene-shadow: #050b16;
+  --color-scene-block: #1e3a5f;
+  --color-scene-city: #0b1a33;
+}
+
+:root[data-theme='light'] {
+
+  color-scheme: light;
+  --shadow-ink: rgb(16 24 40 / 0.1);
+
+  --color-canvas: #f3f4f6;
+  --color-surface: #ffffff;
+  --color-line: #d5d9e0;
+  --color-ink: #14171c;
+  --color-muted: #5b6470;
+  --color-accent: #0e7490;
+  --color-on-accent: #ffffff;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+  --color-danger-ink: #991b1b;
+  --color-warning: #ca8a04;
+  --color-warning-soft: #fef9c3;
+  --color-warning-ink: #854d0e;
+  --color-watch: #2563eb;
+  --color-watch-soft: #dbeafe;
+  --color-watch-ink: #1e40af;
+  --color-on-danger: #ffffff;
+  --color-on-warning: #14171c;
+  --color-on-watch: #ffffff;
+
+  --color-scene-ground: #e5e7eb;
+  --color-scene-land: #eceef1;
+  --color-scene-road: #d5d9e0;
+  --color-scene-apron: #cfd4dc;
+  --color-scene-taxiway: #aab2bf;
+  --color-scene-runway: #5b6470;
+  --color-scene-marking: #ffffff;
+  --color-scene-light: #6b7280;
+  --color-scene-shadow: #a8b0bd;
+  --color-scene-block: #c5cad3;
+  --color-scene-city: #dde0e6;
 }
 
 @layer base {
@@ -49,4 +108,20 @@
     outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
+}
+
+/* Giữ canvas deck.gl (z-index 2 của MapLibre) nằm trong khung bản đồ, không đè lên bảng nổi (#104) */
+.maplibregl-map {
+  isolation: isolate;
+  /* nghiêng nhiều thì nền bản đồ không vẽ tới chân trời: tô khe hở bằng màu chân trời */
+  background: var(--color-line);
+}
+
+/* dòng ghi nguồn mặc định là chữ xám trên nền trắng mờ, trên bản đồ tối đọc không ra */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: var(--color-muted);
 }

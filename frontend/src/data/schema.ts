@@ -9,6 +9,34 @@ export type Level = (typeof LEVELS)[number]
 
 const count = z.number().int().min(0)
 const point = z.tuple([z.number(), z.number()])
+const point3 = z.tuple([z.number(), z.number(), z.number()])
+
+// Khóa 3D của hành lang (#84): có đủ cả năm hoặc không có khóa nào
+const CORRIDOR_3D_KEYS = [
+  'runway_endpoints_m',
+  'half_width_m',
+  'extension_m',
+  'slope_deg',
+  'safety_margin_m',
+] as const
+
+const Zone = z
+  .object({
+    id: z.string().min(1),
+    name: z.string(),
+    polygon_m: z.array(point).min(4),
+    // không có `kind` là vùng một lớp như mock
+    kind: z.enum(['no_fly', 'corridor']).optional(),
+    runway_endpoints_m: z.tuple([point, point]).optional(),
+    half_width_m: z.number().positive().optional(),
+    extension_m: z.number().min(0).optional(),
+    slope_deg: z.number().min(0).max(90).optional(),
+    safety_margin_m: z.number().min(0).optional(),
+  })
+  .refine((zone) => {
+    const n = CORRIDOR_3D_KEYS.filter((k) => zone[k] !== undefined).length
+    return n === 0 || n === CORRIDOR_3D_KEYS.length
+  }, 'hành lang 3D phải có đủ runway_endpoints_m, half_width_m, extension_m, slope_deg, safety_margin_m')
 
 export const Meta = z.object({
   schema_version: z.literal(SCHEMA_VERSION),
@@ -22,18 +50,9 @@ export const Meta = z.object({
     lat_deg: z.number().min(-90).max(90),
     lon_deg: z.number().min(-180).max(180),
   }),
-  gnb_m: z.tuple([z.number(), z.number(), z.number()]),
-  zones: z
-    .array(
-      z.object({
-        id: z.string().min(1),
-        name: z.string(),
-        polygon_m: z.array(point).min(4),
-        // không có `kind` là vùng một lớp như mock
-        kind: z.enum(['no_fly', 'corridor']).optional(),
-      }),
-    )
-    .min(1),
+  gnb_m: point3,
+  ues_m: z.array(point3).optional(),
+  zones: z.array(Zone).min(1),
   files: z.object({ tracks: z.string().min(1), alerts: z.string().min(1) }),
 })
 export type Meta = z.infer<typeof Meta>

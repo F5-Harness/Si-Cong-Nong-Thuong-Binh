@@ -5,7 +5,7 @@ import type { Level } from '../../data/schema'
 import type { TrackState } from '../../data/select'
 import { useRunStore } from '../../data/store'
 import { CARD, meters } from '../format'
-import { groupByLevel, markOf, type Marks } from '../monitor/model'
+import { groupByLevel, isInside, markOf, type Marks } from '../monitor/model'
 
 function status(s: TrackState, marks: Marks) {
   if (s.lost) return 'Mất dấu'
@@ -51,7 +51,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
   ]
 
   return (
-    <section aria-labelledby="targets" className={`${CARD} flex min-h-0 flex-1 flex-col p-4`}>
+    <section aria-labelledby="targets" className={`${CARD} flex min-h-0 flex-col p-4`}>
       <h2 id="targets" className="mb-3 font-bold">
         Mục tiêu · xếp theo nguy cơ
       </h2>
@@ -123,7 +123,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
                       <td>
                         <AlertBadge level={level} />
                       </td>
-                      <td>{meters(s.current.distance_m)}</td>
+                      <td>{isInside(s.current) ? 'Trong vùng' : meters(s.current.distance_m)}</td>
                       <td>{status(s, marks)}</td>
                     </tr>
                   ))}
