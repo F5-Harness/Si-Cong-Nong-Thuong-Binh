@@ -41,3 +41,5 @@ npm --prefix frontend run test
 npm --prefix frontend run build
 npm --prefix frontend run preview   # mở thử bản build
 ```
+
+CI chạy ba lệnh đầu (job `frontend` trong `.github/workflows/ci.yml`) khi PR sửa `frontend/`, và mỗi lần push vào `dev`, `main`. Máy có `make`: `make web-test`.
