@@ -40,6 +40,11 @@ test('Doppler vượt ±prf/2 thì gập về trục như bản đồ', () => {
 })
 
 test.each([
+  [
+    'schema_version 2 (trước schema 3)',
+    (f: ReturnType<typeof signalFiles>) => void (f.meta.schema_version = 2),
+    /schema_version/,
+  ],
   ['thiếu bản đồ sau SVD', (f: ReturnType<typeof signalFiles>) => void f.svd.pop(), /CPI 5, UE1/],
   ['thừa bản đồ sau SVD', (f: ReturnType<typeof signalFiles>) => void f.raw.pop(), /CPI 5, UE1/],
   ['trùng cặp CPI, UE', (f: ReturnType<typeof signalFiles>) => void f.raw.push(f.raw[0]), /trùng/],
