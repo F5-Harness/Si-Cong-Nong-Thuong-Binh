@@ -2,11 +2,46 @@
 
 PoC phát hiện và theo dõi mục tiêu bay bằng tín hiệu 5G, cảnh báo khi mục tiêu đi vào vùng cấm quanh sân bay Tân Sơn Nhất.
 
-Pipeline: `channel` (sinh kênh H[k, m]) → `dsp` (SVD, Range-Doppler, CFAR) → `tracker` (Gauss-Newton, EKF, Hungarian) → `geofence` (vùng cấm, mức cảnh báo) → `app` (Streamlit).
+Pipeline: `channel` (sinh kênh H[k, m]) → `dsp` (SVD, Range-Doppler, CFAR) → `tracker` (Gauss-Newton, EKF, Hungarian) → `geofence` (vùng cấm, mức cảnh báo) → giao diện (`frontend/`, React; `app/` là bản Streamlit dự phòng).
+
+## Hiện trạng
+
+- **Giao diện React** (`frontend/`) có hai màn chạy được:
+  - **Giám sát:** bản đồ có vùng cấm hình chữ nhật giả lập, mục tiêu, mức cảnh báo; phát lại bản ghi bằng thanh thời gian. Nút "Phát lại" trên thanh điều hướng chưa dùng được.
+  - **Tín hiệu:** bản đồ Range-Doppler trước và sau khử nhiễu ở 3 CPI mẫu, kèm phát hiện.
+- **Dữ liệu trên giao diện là dữ liệu mô phỏng tổng hợp (mock)** do `airguard.io.mock` sinh theo [hợp đồng dữ liệu](docs/data-contract.md), kể cả bản đồ Range-Doppler. Bản đồ "Sau SVD" là mock đã bỏ sẵn nền tĩnh, không phải kết quả SVD. Mock không chạy qua `channel` hay `dsp`, nên số trên giao diện không phải kết quả đo của thuật toán.
+- **Mô-đun đã có code thật:**
+  - bộ sinh kênh (`channel`);
+  - bản đồ Range-Doppler (`dsp.range_doppler`);
+  - ranh giới sân bay và tim hai đường băng Tân Sơn Nhất lấy từ OpenStreetMap (`data/geo/`), giao diện chưa hiển thị tệp này;
+  - hàm đổi tọa độ (`geofence.coordinates`).
+- **Chưa có:**
+  - khử nhiễu SVD và phát hiện CFAR (`dsp`, PR #97);
+  - bám mục tiêu (`tracker`, PR #98);
+  - cảnh báo theo vùng cấm (`geofence.assess`, PR #99);
+  - chỉ số Pd, Pfa, RMSE và chạy Monte Carlo (`eval`).
+
+  Vì vậy repo chưa có số liệu đo nào. `pipeline.py` vẫn dùng hàm giả trong `stubs.py`, và `python -m airguard` hiện chỉ in cấu hình đã gộp của kịch bản.
+- **Giao diện Streamlit** (`app/`) mới là bản khung dự phòng.
+
+## Chạy bản demo
+
+Cần [uv](https://docs.astral.sh/uv/getting-started/installation/) (tự tải Python 3.11) và Node.js (phiên bản ở [frontend/README.md](frontend/README.md#cần-có)). Chạy trong Git Bash, hoặc terminal Linux/macOS, ở thư mục gốc repo. Lệnh dưới đây lấy đúng bản nộp, gắn tag `v1.0`; bỏ `--branch v1.0` để lấy bản phát hành mới nhất trên `main`.
+
+```bash
+git clone --branch v1.0 https://github.com/F5-Harness/Si-Cong-Nong-Thuong-Binh.git
+cd Si-Cong-Nong-Thuong-Binh
+uv sync --all-groups
+npm --prefix frontend ci
+uv run python -m airguard.io.mock --out frontend/public/data/mock   # sinh dữ liệu mô phỏng
+npm --prefix frontend run dev                                       # mở địa chỉ Vite in ra, mặc định http://localhost:5173
+```
+
+Không có uv: chạy hai lệnh `npm`, rồi mở `http://localhost:5173/?fixture=30`. Dữ liệu khi đó được sinh ngay trong trình duyệt; màn Tín hiệu cần bản đồ Range-Doppler của mock nên không xem được. Tham số khác: [frontend/README.md](frontend/README.md).
 
 ## Bắt đầu nhanh
 
-Cần cài [uv](https://docs.astral.sh/uv/getting-started/installation/) và `make`. uv tự tải Python 3.11 nên không cần cài Python riêng.
+Cho người làm trên mã nguồn. Cần cài [uv](https://docs.astral.sh/uv/getting-started/installation/) và `make`. uv tự tải Python 3.11 nên không cần cài Python riêng. Lệnh của giao diện React: [frontend/README.md](frontend/README.md).
 
 ```bash
 git clone https://github.com/F5-Harness/Si-Cong-Nong-Thuong-Binh.git
@@ -14,8 +49,8 @@ cd Si-Cong-Nong-Thuong-Binh
 git switch dev    # làm việc trên dev; main chỉ nhận bản phát hành
 make setup        # cài Python 3.11, thư viện theo uv.lock và git hook pre-commit
 make test         # chạy pytest
-make run          # chạy pipeline với kịch bản S1, seed 7
-make app          # mở giao diện Streamlit tại http://localhost:8501
+make run          # in cấu hình đã gộp của S1, seed 7 (pipeline chưa nối, xem Hiện trạng)
+make app          # mở bản Streamlit dự phòng tại http://localhost:8501
 ```
 
 | Lệnh | Việc nó làm | Lệnh tương đương nếu không có `make` |
@@ -24,11 +59,11 @@ make app          # mở giao diện Streamlit tại http://localhost:8501
 | `make test` | Chạy kiểm thử | `uv run pytest` |
 | `make cov` | Kiểm thử kèm báo cáo độ phủ | `uv run pytest --cov --cov-report=term-missing` |
 | `make lint` | Chạy toàn bộ kiểm tra như CI (ruff, tệp lớn, YAML...) | `uv run pre-commit run --all-files` |
-| `make check` | Trước khi mở PR sửa pipeline hay config: lint, test, chạy S1–S4 | Ba lệnh trên, rồi `uv run python -m airguard --scenario S1 --seed 7` cho từng S1..S4 |
+| `make check` | Trước khi mở PR sửa pipeline hay config: lint, test, chạy S1–S4 (hiện chỉ in cấu hình) | Ba lệnh trên, rồi `uv run python -m airguard --scenario S1 --seed 7` cho từng S1..S4 |
 | `make fmt` | Tự sửa lỗi lint và định dạng code | `uv run ruff check --fix .` rồi `uv run ruff format .` |
-| `make run SCENARIO=S2 SEED=1` | Chạy một kịch bản | `uv run python -m airguard --scenario S2 --seed 1` |
+| `make run SCENARIO=S2 SEED=1` | Chạy một kịch bản (hiện chỉ in cấu hình) | `uv run python -m airguard --scenario S2 --seed 1` |
 | `make mock` | Sinh mock run cho giao diện vào `results/mock/` ([docs/data-contract.md](docs/data-contract.md)) | `uv run python -m airguard.io.mock` |
-| `make app` | Chạy Streamlit | `uv run --group app streamlit run app/streamlit_app.py` |
+| `make app` | Chạy bản Streamlit dự phòng (bản khung) | `uv run --group app streamlit run app/streamlit_app.py` |
 
 **Windows:** cài `make` bằng `winget install ezwinports.make` (mở lại terminal sau khi cài), hoặc dùng cột lệnh tương đương ở trên. Nên chạy lệnh trong Git Bash.
 
@@ -45,7 +80,7 @@ src/airguard/
 frontend/       giao diện React                  @NgoHoangThaiDuong, @ntla2k6-cloud
 app/            giao diện Streamlit (dự phòng)   @ThachTheStone
 config/         base.yaml + scenarios/S1..S4.yaml
-data/geo/       GeoJSON vùng cấm Tân Sơn Nhất    @PasserineVKK
+data/geo/       GeoJSON sân bay Tân Sơn Nhất     @PasserineVKK
 tests/          pytest, đặt tên test_<mô-đun>_<chủ đề>.py
 results/        kết quả chạy, không commit (đã có trong .gitignore)
 ```
