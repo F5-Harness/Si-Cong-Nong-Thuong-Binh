@@ -64,7 +64,7 @@ export function TargetList({ states }: { states: TrackState[] }) {
   ]
 
   return (
-    <section aria-labelledby="targets" className={`${CARD} order-5 flex shrink-0 flex-col p-4 xl:order-none xl:min-h-0 xl:flex-1`}>
+    <section aria-labelledby="targets" className={`${CARD} order-5 flex shrink-0 flex-col p-4 xl:order-none xl:min-h-0 xl:shrink`}>
       <h2 id="targets" className="mb-3 font-bold">
         Mục tiêu · xếp theo nguy cơ
       </h2>

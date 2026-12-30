@@ -163,7 +163,7 @@ function SignalView({ run }: { run: SignalRun }) {
             </MapCard>
             <MapCard
               title={`Sau SVD${sample}`}
-              note={svdOn ? 'Nền tĩnh đã khử, ô có khung là phát hiện' : 'SVD đang tắt'}
+              note={svdOn ? 'Nền tĩnh đã khử, ô đánh số là phát hiện' : 'SVD đang tắt'}
             >
               {svdOn ? (
                 <RdPlot

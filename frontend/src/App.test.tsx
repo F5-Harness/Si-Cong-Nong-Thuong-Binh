@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { fixtureFiles } from './data/fixtures'
 import { useRunStore } from './data/store'
+import { useTheme } from './theme'
 
 // jsdom không có WebGL; bản đồ được kiểm bằng ảnh chụp trình duyệt
 vi.mock('./map/MapView', () => ({ MapView: () => <div>bản đồ</div> }))
@@ -175,4 +176,19 @@ test('cuộn xuống mà có cảnh báo mới thì hiện nút về đầu danh
   fireEvent.click(newAlert()!)
   expect(list.scrollTop).toBe(0)
   expect(newAlert()).toBeNull()
+})
+
+test('nút đổi giao diện gắn data-theme, lưu lựa chọn và đổi nhãn', async () => {
+  serveMock()
+  render(<App />)
+  await screen.findByText('bản đồ')
+  fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang nền tối' }))
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(localStorage.getItem('theme')).toBe('dark')
+  fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang nền sáng' }))
+  expect(document.documentElement.dataset.theme).toBe('light')
+  expect(localStorage.getItem('theme')).toBe('light')
+  delete document.documentElement.dataset.theme
+  localStorage.clear()
+  useTheme.setState(useTheme.getInitialState())
 })

@@ -11,6 +11,7 @@ interface State {
   t_s: number // thời điểm đang xem trong bản ghi
   playing: boolean
   speed: (typeof SPEEDS)[number]
+  presenting: boolean // ẩn bớt bảng khi trình diễn cảnh 3D
   selectedId: string | null
   marks: Marks // Xác nhận, Báo giả
   setRun: (run: Run, isFixture: boolean) => void
@@ -22,6 +23,7 @@ interface State {
   advance: (dt_s: number) => void
   togglePlay: () => void
   setSpeed: (speed: State['speed']) => void
+  setPresenting: (presenting: boolean) => void
 }
 
 export const useRunStore = create<State>()((set) => ({
@@ -31,6 +33,7 @@ export const useRunStore = create<State>()((set) => ({
   t_s: 0,
   playing: false,
   speed: 1,
+  presenting: false,
   selectedId: null,
   marks: {},
   setRun: (run, isFixture) =>
@@ -41,6 +44,7 @@ export const useRunStore = create<State>()((set) => ({
       t_s: 0,
       playing: true,
       marks: {},
+      presenting: false,
       selectedId: run.tracks.some((t) => t.id === selectedId) ? selectedId : null,
     })),
   fail: (error) => set({ run: null, error, playing: false }),
@@ -65,4 +69,5 @@ export const useRunStore = create<State>()((set) => ({
       t_s: !playing && run && t_s >= run.meta.duration_s ? 0 : t_s,
     })),
   setSpeed: (speed) => set({ speed }),
+  setPresenting: (presenting) => set({ presenting }),
 }))

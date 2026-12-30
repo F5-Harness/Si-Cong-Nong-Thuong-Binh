@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { RD_SCALE_DB } from '../../config'
 import type { RdMap, SignalDetection } from '../../data/signal'
 import { type Rgb, tokenRgb } from '../../map/colors'
+import { useTheme } from '../../theme'
 import { level, place } from './model'
 
 function draw(canvas: HTMLCanvasElement, map: RdMap) {
@@ -34,10 +35,11 @@ interface Props {
 }
 
 export function RdPlot({ map, name, detections = [], selected, onSelect }: Props) {
+  const theme = useTheme((s) => s.theme)
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     if (canvas.current) draw(canvas.current, map)
-  }, [map])
+  }, [map, theme])
 
   const [farthest, nearest] = [map.range_m.at(-1)!, map.range_m[0]]
   const step_hz = map.doppler_hz[1] - map.doppler_hz[0]

@@ -9,7 +9,7 @@ export function Events({ states }: { states: TrackState[] }) {
   const marks = useRunStore((s) => s.marks)
   const t_s = useRunStore((s) => s.t_s)
   return (
-    <section aria-labelledby="events" className={`${CARD} ${LIFT} order-6 flex h-52 xl:order-none xl:h-36 shrink-0 flex-col p-4`}>
+    <section aria-labelledby="events" className={`${CARD} ${LIFT} order-6 flex h-52 xl:order-none xl:h-40 shrink-0 flex-col p-4`}>
       <h2 id="events" className="mb-1 font-bold">
         Diễn biến
       </h2>
