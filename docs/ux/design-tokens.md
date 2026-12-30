@@ -43,6 +43,8 @@ Giao diện có hai bộ màu, chuyển bằng nút trên thanh chọn màn hìn
 
 Tô theo mức mà vùng gây ra: vùng cấm bay (`kind: no_fly`) dùng màu `warning` (vàng); hành lang cất hạ cánh (`corridor`) và vùng một lớp không có `kind` (như mock, vào vùng là Khẩn) dùng màu `danger` (đỏ). Bản đồ có chú giải vì hai màu này trùng màu mức cảnh báo.
 
+Chú giải là một thẻ ở cột phải, trên thanh phát lại: vùng, ký hiệu ● ◆ ▲, ○ cho mục tiêu mất dấu (hình rỗng màu `muted`) và ý nghĩa của vòng tầm. Ở góc phẳng, vùng một lớp có thêm chữ "Vùng cấm (tạm)" và mục tiêu mức Cảnh báo có nhãn mã.
+
 ## Chữ
 
 * Be Vietnam Pro cho toàn giao diện; JetBrains Mono cho số đo (`font-mono`). Font đóng gói cùng app, không tải từ mạng.

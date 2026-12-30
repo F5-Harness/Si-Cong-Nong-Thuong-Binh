@@ -178,3 +178,48 @@ test('đổi giao diện thì mọi lớp phải tính lại màu', () => {
     for (const layer of all) expect(layer.props.updateTriggers.all, layer.id).toBe(theme)
   }
 })
+
+test('nhãn hiện cả cho mức Cảnh báo, để không nhầm với mục mất dấu đứng gần', () => {
+  const warned = { ...states[0], current: { ...states[0].current, level: 'warning' as const } }
+  expect(layerProps([warned], null, false, 'labels').data).toHaveLength(1)
+  expect(layerProps([warned], null, true, 'labels').data).toHaveLength(0)
+})
+
+test('mục mất dấu chỉ còn viền xám: hình rỗng theo mức, không tô màu mức', () => {
+  const lost = { ...states[0], lost: true, current: { ...states[0].current, level: 'warning' as const } }
+  expect(layerProps([lost], null, false, 'uavs').data).toHaveLength(0)
+  const ghost = layerProps([lost], null, false, 'uavs-lost')
+  expect(ghost.data).toHaveLength(1)
+  expect(ghost.getText(lost)).toBe('◇')
+  expect(ghost.getColor).toEqual([0, 0, 0]) // token muted trong bản giả
+})
+
+test('quỹ đạo đang chọn nét 2 px, đoạn cũ mờ dần', () => {
+  const state = states.find((s) => s.trail.length > 2)!
+  const trail = layerProps([state], state.id, false, 'trails')
+  expect(trail.getWidth(state)).toBe(2)
+  const alphas = (trail.getColor(state) as number[][]).map((c) => c[3])
+  expect(alphas).toHaveLength(state.trail.length)
+  expect(alphas).toEqual([...alphas].sort((a, b) => a - b))
+  expect(alphas.at(-1)).toBe(255)
+  expect(alphas[0]).toBeLessThan(100)
+})
+
+test('bản đồ ghi Trạm 5G, và đặt tên cho vùng một lớp', () => {
+  const texts = (layerProps(states, null, false, 'ring-labels').data as unknown as { text: string }[]).map((d) => d.text)
+  expect(texts[0]).toBe('Trạm 5G')
+  const zoneNames = layerProps(states, null, false, 'zone-labels')
+  expect(zoneNames.data).toHaveLength(run.meta.zones.filter((z) => !z.kind).length)
+  expect((zoneNames.getText as unknown as () => string)()).toBe('Vùng cấm (tạm)')
+})
+
+test('nền sáng: đèn đường băng đổi sang màu ban ngày', () => {
+  const color = (theme: 'light' | 'dark') => {
+    const all = buildLayers(run, states, null, () => {}, null, () => {}, true, data as unknown as Airport, false, false, theme)
+    const lights = all.find((l) => l.id === 'airport-lights')!.props as unknown as {
+      getFillColor: (d: { kind: string }) => number[]
+    }
+    return lights.getFillColor({ kind: 'threshold' })
+  }
+  expect(color('light')).not.toEqual(color('dark'))
+})

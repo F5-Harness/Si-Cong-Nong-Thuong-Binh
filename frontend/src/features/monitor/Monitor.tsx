@@ -8,6 +8,7 @@ import { Actions } from './Actions'
 import { Banner } from './Banner'
 import { Detail } from './Detail'
 import { Events } from './Events'
+import { Legend } from './Legend'
 import { nextTarget } from './model'
 
 export function Monitor({ run }: { run: Run }) {
@@ -45,7 +46,10 @@ export function Monitor({ run }: { run: Run }) {
         <div className="mt-[clamp(0px,16vh,9rem)] flex min-h-0 flex-col">
           <Detail target={target} cpi_s={run.meta.cpi_s} />
         </div>
-        <TimeBar duration_s={run.meta.duration_s} step_s={run.meta.cpi_s} />
+        <div className="flex flex-col gap-3">
+          <Legend run={run} />
+          <TimeBar duration_s={run.meta.duration_s} step_s={run.meta.cpi_s} />
+        </div>
       </div>
     </>
   )

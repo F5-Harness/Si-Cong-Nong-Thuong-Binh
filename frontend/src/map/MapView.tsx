@@ -240,37 +240,6 @@ export function MapView({ run }: { run: Run }) {
           </button>
         )}
       </div>
-      {/* chú giải: màu vùng trùng màu mức cảnh báo nên phải nói rõ đây là vùng */}
-      <p
-        data-testid="chú giải"
-        className="absolute top-52 right-8 z-10 flex gap-3 rounded-card border border-line bg-surface px-3 py-0.5 text-xs text-muted"
-      >
-        {/* vùng không có kind là vùng một lớp: vào vùng là Khẩn nên tô đỏ */}
-        {run.meta.zones.some((z) => !z.kind) && (
-          <span>
-            <span aria-hidden="true" className="text-danger">
-              ■
-            </span>{' '}
-            Vùng cấm
-          </span>
-        )}
-        {run.meta.zones.some((z) => z.kind === 'no_fly') && (
-          <span>
-            <span aria-hidden="true" className="text-warning">
-              ■
-            </span>{' '}
-            Vùng cấm
-          </span>
-        )}
-        {hasCorridor && (
-          <span>
-            <span aria-hidden="true" className="text-danger">
-              ■
-            </span>{' '}
-            Hành lang cất hạ cánh
-          </span>
-        )}
-      </p>
       {offline && (
         <p
           role="status"

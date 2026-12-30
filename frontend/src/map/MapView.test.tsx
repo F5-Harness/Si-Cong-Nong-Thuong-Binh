@@ -60,29 +60,6 @@ test('mất bản đồ nền vẫn ghi nguồn OpenStreetMap; có nền thì đ
   expect(getByTestId('nguồn').textContent).toBe('© OpenStreetMap contributors')
 })
 
-test('chú giải màu chỉ liệt kê loại vùng đang có', () => {
-  const run = makeFixture(1)
-  const corridor = { ...run.meta.zones[0], id: 'C', kind: 'corridor' as const }
-  const text = (zones: typeof run.meta.zones) =>
-    render(<MapView run={{ ...run, meta: { ...run.meta, zones } }} />).getByTestId('chú giải').textContent
-  expect(text(run.meta.zones)).not.toContain('Hành lang')
-  cleanup()
-  expect(text([...run.meta.zones, corridor])).toContain('Hành lang cất hạ cánh')
-})
-
-test('chú giải tô đỏ vùng một lớp, vàng vùng cấm bay', () => {
-  const run = makeFixture(1)
-  const mark = (kind?: 'no_fly') => {
-    const zones = [{ ...run.meta.zones[0], kind }]
-    const legend = render(<MapView run={{ ...run, meta: { ...run.meta, zones } }} />).getByTestId('chú giải')
-    const colors = [...legend.querySelectorAll('[aria-hidden]')].map((e) => e.className)
-    cleanup()
-    return colors
-  }
-  expect(mark(undefined)).toEqual(['text-danger'])
-  expect(mark('no_fly')).toEqual(['text-warning'])
-})
-
 test('bản đồ nền, đèn và lớp vẽ đổi theo giao diện', () => {
   useTheme.setState({ theme: 'light' })
   render(<MapView run={makeFixture(1)} />)

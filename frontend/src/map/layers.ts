@@ -1,4 +1,4 @@
-import type { Layer } from '@deck.gl/core'
+import type { Color, Layer } from '@deck.gl/core'
 import { LineLayer, PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { LEVEL_INFO } from '../components/levels'
 import { meters as formatMeters } from '../features/format'
@@ -10,6 +10,10 @@ import { clusterWatch, metersPerPixel, ringsVisible, type Cluster } from './clus
 import { tokenRgb } from './colors'
 import type { Theme } from '../theme'
 import { GlowLayer } from './GlowLayer'
+
+// deck.gl chỉ nhớ 3 ảnh phông; ở đây nhiều kiểu chữ hơn nên ảnh bị dựng lại ở mỗi lần vẽ
+TextLayer.fontAtlasCacheLimit = 8
+const ZONE_LABEL = 'Vùng cấm (tạm)'
 
 export function buildLayers(
   run: Run,
@@ -36,7 +40,9 @@ export function buildLayers(
       : clusterWatch(states, CLUSTER_RADIUS_PX * metersPerPixel(zoom, lat_deg), selectedId)
   const selected = states.filter((s) => s.id === selectedId)
   const labelled = singles.filter(
-    (s) => s.id === selectedId || s.current.level === 'danger' || s.lost,
+    // góc phẳng thêm nhãn mức Cảnh báo: dấu không tên đứng dưới nhãn mất dấu bị tưởng là mục đó bay tiếp.
+    // Góc 3D không thêm, để nhãn khỏi chen vào nhãn Khẩn
+    (s) => s.id === selectedId || s.current.level === 'danger' || (!tilted && s.current.level === 'warning') || s.lost,
   )
 
   // tô theo mức mà vùng gây ra (docs/ux/design-tokens.md): cấm bay → Cảnh báo, hành lang → Khẩn
@@ -74,15 +80,20 @@ export function buildLayers(
     id: 'trails',
     data: singles.filter((s) => s.trail.length > 1),
     getPath: (s) => s.trail,
-    getColor: (s) => [...tokenRgb(s.current.level), s.id === selectedId ? 255 : 90],
+    // vệt đang chọn mờ dần về đoạn cũ (màu theo từng đỉnh, đỉnh cuối là vị trí mới nhất)
+    getColor: (s): Color | Color[] => {
+      const rgb = tokenRgb(s.current.level)
+      if (s.id !== selectedId) return [...rgb, 90]
+      return s.trail.map((_, i): Color => [...rgb, Math.round(40 + (215 * i) / (s.trail.length - 1))])
+    },
     // góc 3D: vệt quay mặt về camera để không vỡ thành mảnh khi lại gần
-    getWidth: (s) => (s.id === selectedId ? (tilted ? 3 : 4) : tilted ? 1.5 : 2),
+    getWidth: (s) => (s.id === selectedId ? 2 : 1.5),
     billboard: tilted,
     widthUnits: 'pixels',
     // vị trí có nhiễu: khớp nối bo tròn để không thành gai nhọn, không làm mượt số liệu
     jointRounded: true,
     capRounded: true,
-    updateTriggers: { getColor: selectedId, getWidth: [selectedId, tilted] },
+    updateTriggers: { getColor: selectedId, getWidth: selectedId },
   })
 
   // chỉ hiện khi nghiêng: bóng trên mặt đất và đường gióng lên UAV, độ cao đúng tỉ lệ
@@ -136,10 +147,10 @@ export function buildLayers(
     ...meters,
     id: 'uavs',
     parameters: onTop,
-    data: singles,
+    data: singles.filter((s) => !s.lost),
     getPosition: (s) => s.position,
     getText: (s) => LEVEL_INFO[s.current.level].symbol,
-    getColor: (s) => [...tokenRgb(s.current.level), s.lost ? 110 : 255],
+    getColor: (s) => [...tokenRgb(s.current.level), 255],
     // góc 3D: dấu to và có viền để không chìm vào sân bay; nền sáng luôn viền tối vì ◆ vàng nhạt trên nền trắng
     getSize: (s) => (s.id === selectedId ? (tilted ? 40 : 30) : tilted ? 30 : 22),
     fontSettings: tilted || theme === 'light' ? { sdf: true, fontSize: 96, buffer: 12, radius: 16 } : {},
@@ -151,17 +162,35 @@ export function buildLayers(
     updateTriggers: { getSize: [selectedId, tilted] },
   })
 
+  // bóng mất dấu: giữ hình của mức nhưng rỗng và xám, không còn là cảnh báo đang sống
+  const ghosts = new TextLayer<TrackState>({
+    ...meters,
+    id: 'uavs-lost',
+    parameters: onTop,
+    data: singles.filter((s) => s.lost),
+    getPosition: (s) => s.position,
+    getText: (s) => LEVEL_INFO[s.current.level].hollow,
+    getColor: tokenRgb('muted'),
+    fontWeight: 700,
+    getSize: (s) => (s.id === selectedId ? (tilted ? 40 : 30) : tilted ? 30 : 22),
+    characterSet: Object.values(LEVEL_INFO).map((v) => v.hollow),
+    pickable: true,
+    onClick: ({ object }) => object && onSelect(object.id),
+    updateTriggers: { getSize: [selectedId, tilted] },
+  })
+
   // góc 3D: nhãn ghi thêm độ cao; một dòng để không che cảnh
   const labelText = (s: TrackState) => {
     if (s.lost) return `${s.id} · mất dấu từ ${formatClock(s.seen_s)}`
     return tilted ? `${s.id} · cao ${formatMeters(s.position[2])}` : s.id
   }
+  // nhãn mất dấu hay đè lên nhãn khác trong 3D: chỉ giữ khi đang chọn
+  const labelData = tilted ? labelled.filter((s) => !s.lost || s.id === selectedId) : labelled
   const labels = new TextLayer<TrackState>({
     ...meters,
     id: 'labels',
     parameters: onTop,
-    // nhãn mất dấu hay đè lên nhãn khác trong 3D: chỉ giữ khi đang chọn
-    data: tilted ? labelled.filter((s) => !s.lost || s.id === selectedId) : labelled,
+    data: labelData,
     getPosition: (s) => s.position,
     getText: labelText,
     getColor: tokenRgb('ink'),
@@ -171,7 +200,8 @@ export function buildLayers(
     updateTriggers: { getText: tilted },
     fontFamily: 'Be Vietnam Pro, sans-serif',
     fontWeight: 700,
-    characterSet: 'auto',
+    // 'auto' mà không có nhãn nào thì ảnh phông cao 0 px, WebGL báo "texSubImage2D: no canvas"
+    characterSet: labelData.length > 0 ? 'auto' : ' ',
     background: true,
     getBackgroundColor: [...tokenRgb('surface'), 220],
     backgroundPadding: [6, 3],
@@ -198,13 +228,35 @@ export function buildLayers(
     ...meters,
     id: 'ring-labels',
     visible: showRings && !tilted, // nhãn tầm làm rối cảnh 3D
-    data: [{ text: 'gNB', y: gy }, ...RING_RADII_M.map((r) => ({ text: `${r} m`, y: gy + r }))],
+    data: [{ text: 'Trạm 5G', y: gy }, ...RING_RADII_M.map((r) => ({ text: `${r} m`, y: gy + r }))],
     getPosition: (d) => [gx, d.y, 0],
     getText: (d) => d.text,
     // nền sáng: chữ mờ thì dưới 4,5:1
     getColor: [...tokenRgb('muted'), theme === 'light' ? 255 : 190],
     getSize: 11,
     fontFamily: 'JetBrains Mono, monospace',
+    // "Trạm" có chữ tiếng Việt, bộ ký tự mặc định chỉ có ASCII
+    characterSet: 'auto',
+  })
+
+  // tên vùng đặt sát mép trên, bên trong ô; chỉ vùng một lớp (vùng tạm của mock) và chỉ ở góc phẳng
+  const zoneLabels = new TextLayer<Meta['zones'][number]>({
+    ...meters,
+    id: 'zone-labels',
+    parameters: onTop,
+    visible: !tilted,
+    data: run.meta.zones.filter((z) => !z.kind),
+    getPosition: ({ polygon_m }) => {
+      const xs = polygon_m.map(([x]) => x)
+      return [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...polygon_m.map(([, y]) => y))]
+    },
+    getText: () => ZONE_LABEL,
+    getColor: tokenRgb('danger-ink'),
+    getSize: 12,
+    getPixelOffset: [0, 12],
+    fontFamily: 'Be Vietnam Pro, sans-serif',
+    fontWeight: 700,
+    characterSet: ZONE_LABEL,
   })
 
   const clusterDots = new ScatterplotLayer<Cluster>({
@@ -233,7 +285,7 @@ export function buildLayers(
     getColor: tokenRgb('ink'),
     getSize: 13,
     fontWeight: 700,
-    characterSet: 'auto',
+    characterSet: '+0123456789', // không dùng 'auto': thường không có cụm nào (xem lớp labels)
   })
 
   // vẽ vô hình một lượt lúc mới tải để trình duyệt dựng sẵn shader, lần bấm 3D đầu đỡ đứng hình
@@ -241,7 +293,7 @@ export function buildLayers(
   // dấu UAV vẽ sau nhãn để nhãn của mục tiêu khác không che mất mức cảnh báo
   // sân bay 3D chỉ hiện khi nghiêng; góc nhìn phẳng giữ nguyên
   const layers = [
-    ...(airport ? airportGround(airport).map((l) => l.clone(scene)) : []),
+    ...(airport ? airportGround(airport, theme === 'light').map((l) => l.clone(scene)) : []),
     rings,
     ringLabels,
     zones,
@@ -262,7 +314,9 @@ export function buildLayers(
     halo,
     clusterDots,
     clusterCounts,
+    zoneLabels,
     labels,
+    ghosts,
     markers,
   ]
   // đổi giao diện thì mọi màu đã nạp lên GPU phải tính lại
