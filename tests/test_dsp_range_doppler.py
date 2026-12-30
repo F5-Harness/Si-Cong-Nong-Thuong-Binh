@@ -60,8 +60,11 @@ def _synthetic_echo(
     srs_period_s: float,
     amplitude: complex = 1.0 + 0.0j,
 ) -> np.ndarray:
-    """Generate synthetic OFDM channel echo ``A * exp(-j2pi k Delta_f (R/c)) * exp(+j2pi f_D m T_SRS)``."""
-    k = np.arange(num_tones, dtype=np.float64)[:, np.newaxis]
+    """Generate synthetic OFDM channel echo ``A * exp(-j2pi k Delta_f (R/c)) * exp(+j2pi f_D m T_SRS)``.
+
+    ``k`` is counted from the band center, matching ``channel.simulate`` (#94).
+    """
+    k = np.arange(num_tones, dtype=np.float64)[:, np.newaxis] - (num_tones - 1) / 2
     m = np.arange(num_srs, dtype=np.float64)[np.newaxis, :]
     # Frequency-domain OFDM channel model: H[k, m] = A * exp(-j2pi k Delta_f tau) * exp(+j2pi f_D m T_SRS).
     # Ref: Sturm & Wiesbeck (2011), doi:10.1109/JPROC.2011.2131110, Eq. (17)-(22);
@@ -169,7 +172,7 @@ def test_range_doppler_sign_matches_closing_and_receding_uav():
     )
     ch = cfg["channel"]
     wavelength_m = c / ch["carrier_hz"]
-    k = np.arange(ch["num_tones"], dtype=np.float64)[:, np.newaxis]
+    k = np.arange(ch["num_tones"], dtype=np.float64)[:, np.newaxis] - (ch["num_tones"] - 1) / 2
     m = np.arange(ch["srs_per_cpi"], dtype=np.float64)[np.newaxis, :]
     t_s = m * ch["srs_period_s"]
 
