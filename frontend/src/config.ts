@@ -12,3 +12,5 @@ export const FOCUS_VIEW = { zoom: 15.5, bearing: 62, hold_ms: 2600 }
 export const PRESENT_VIEW = { center: [106.6565, 10.8186] as [number, number], zoom: 15.35, bearing: 62 }
 export const ORBIT_DEG_PER_S = 5
 export const AIRPORT_WARM_UP_MS = 4000 // vẽ vô hình ngần này sau khi tải xong sân bay
+// tháp trạm 5G phóng to nhiều nhất ngần này lần khi ở xa, về đúng tỉ lệ từ mức zoom này trở lên
+export const GNB_SCALE = { max: 4, true_size_zoom: 17.5 }

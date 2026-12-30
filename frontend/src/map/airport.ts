@@ -1,7 +1,6 @@
 // Cảnh sân bay 3D dựng từ dữ liệu OpenStreetMap (tsn-airport.json). Chỉ để minh họa.
 import type { Layer } from '@deck.gl/core'
 import {
-  ColumnLayer,
   LineLayer,
   PathLayer,
   PolygonLayer,
@@ -10,7 +9,10 @@ import {
 } from '@deck.gl/layers'
 import { ScenegraphLayer } from '@deck.gl/mesh-layers'
 import type { Meta } from '../data/schema'
+import props from './airport-props.json'
 import { tokenRgb } from './colors'
+import { GlowLayer } from './GlowLayer'
+import { GNB_SCALE } from '../config'
 import { M_PER_DEG_LAT, toLonLat } from './view'
 
 export type LonLat = [number, number]
@@ -70,7 +72,12 @@ export function runwayDesignators({ ref, path }: Runway) {
   })
 }
 
-function runwayDetails({ width_m, path }: Runway) {
+export interface RunwayLight {
+  kind: 'edge' | 'threshold' | 'approach'
+  position: LonLat
+}
+
+export function runwayDetails({ width_m, path }: Runway) {
   const frame = runwayFrame(path[0], path[path.length - 1])
   const bar = (s0: number, s1: number, c: number, w: number): LonLat[] => [
     frame.at(s0, c - w / 2),
@@ -79,7 +86,9 @@ function runwayDetails({ width_m, path }: Runway) {
     frame.at(s0, c + w / 2),
   ]
   const markings: LonLat[][] = []
-  const lights: LonLat[] = []
+  const lights: RunwayLight[] = []
+  const light = (kind: RunwayLight['kind'], s: number, c: number) =>
+    lights.push({ kind, position: frame.at(s, c) })
   // vạch đầu đường băng ở hai đầu
   for (const s of [6, frame.length - 36])
     for (const k of [-4, -3, -2, -1, 1, 2, 3, 4])
@@ -87,7 +96,18 @@ function runwayDetails({ width_m, path }: Runway) {
   // vạch tim
   for (let s = 160; s < frame.length - 190; s += 60) markings.push(bar(s, s + 30, 0, 2))
   for (let s = 0; s <= frame.length; s += 60)
-    lights.push(frame.at(s, width_m / 2 + 2), frame.at(s, -width_m / 2 - 2))
+    for (const side of [-1, 1]) light('edge', s, side * (width_m / 2 + 2))
+  // hàng đèn xanh ngang thềm và dãy đèn tiếp cận có thanh ngang, ở cả hai đầu
+  for (const [end, out] of [
+    [0, -1],
+    [frame.length, 1],
+  ]) {
+    for (let c = -width_m / 2; c <= width_m / 2; c += width_m / 10) light('threshold', end + out * 4, c)
+    for (let s = 30; s <= 420; s += 30) {
+      const bar = s === 300 ? [-12, -8, -4, 0, 4, 8, 12] : [-2.5, 0, 2.5]
+      for (const c of bar) light('approach', end + out * s, c)
+    }
+  }
   return { markings, lights }
 }
 
@@ -135,7 +155,83 @@ const blend = (a: string, b: string, t: number): Xyz => {
   return [0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * t)) as Xyz
 }
 
+type Matrix = number[] // 4×4 theo cột
+
+// glTF: x tới trước, y đứng, z sang phải → mét đông/bắc/cao, mũi quay theo heading (0° = đông)
+export function modelMatrix(heading_deg: number, scale = 1): Matrix {
+  const [c, s] = [Math.cos, Math.sin].map((f) => f((heading_deg * Math.PI) / 180) * scale)
+  return [c, s, 0, 0, 0, 0, scale, 0, s, -c, 0, 0, 0, 0, 0, 1]
+}
+
+// Bóng đổ: chính mô hình đó, ép bẹp xuống đất theo một hướng nắng
+export function shadowMatrix(heading_deg: number, scale = 1): Matrix {
+  const m = modelMatrix(heading_deg, scale)
+  return [m[0], m[1], 0, 0, 0.9 * scale, 0.65 * scale, 0, 0, m[8], m[9], 0, 0, 0, 0, 0.2, 1]
+}
+
+const glb = (name: string) => `${import.meta.env.BASE_URL}airport/${name}.glb`
+
+interface Stand {
+  x: number // tâm máy bay, mét đông/bắc quanh anchor
+  y: number
+  heading_deg: number // hướng mũi, 0° = đông, ngược chiều kim đồng hồ
+  scale: number
+}
+
+export const stands: Stand[] = props.stands
+// cột đèn sân đỗ trong aircraft.glb, tính từ tâm máy bay
+const standLamp = ({ x, y, heading_deg, scale }: Stand): Point2 => {
+  const m = modelMatrix(heading_deg, scale)
+  return [x + m[0] * 22 + m[8] * 16, y + m[1] * 22 + m[9] * 16]
+}
+
+type Point2 = [number, number]
+
+interface Glow {
+  position: Point2
+  radius_m: number
+  color: [number, number, number, number]
+}
+const glow = (position: Point2, radius_m: number, rgb: Xyz, alpha: number): Glow => ({
+  position,
+  radius_m,
+  color: [...rgb, alpha],
+})
+
+// ngược với toLonLat: kinh vĩ độ → mét đông/bắc quanh anchor
+const fromAnchor = ([lon0, lat0]: LonLat, [lon, lat]: LonLat): Point2 => [
+  (lon - lon0) * M_PER_DEG_LAT * Math.cos((lat0 * Math.PI) / 180),
+  (lat - lat0) * M_PER_DEG_LAT,
+]
+
+// Màu của vật thật (nhựa đường, sơn, đèn, bóng đổ): không đổi theo nền giao diện. Màu của mô hình .glb nằm ở palette() trong
+// scripts/build_airport.py
+const SCENE = {
+  asphalt: [5, 11, 22] as Xyz,
+  shadow: [5, 11, 22] as Xyz,
+  paint: [230, 241, 255] as Xyz, // vạch sơn, chữ số và đèn mép đường băng
+  lamp: [255, 188, 118] as Xyz, // đèn natri, ngả cam để không lẫn màu Cảnh báo
+  threshold: [70, 235, 150] as Xyz, // đèn thềm đường băng
+}
+const lightRgb = (kind: RunwayLight['kind']): Xyz =>
+  kind === 'threshold' ? SCENE.threshold : kind === 'edge' ? SCENE.paint : SCENE.lamp
+
+const metersFrom = ([lon, lat]: LonLat) => ({
+  coordinateSystem: 'meter-offsets' as const,
+  coordinateOrigin: [lon, lat, 0] as Xyz,
+})
+
 const flat = { depthCompare: 'always' as const } // lớp sát đất: vẽ theo thứ tự, không tranh độ sâu
+
+// ánh sáng cộng dồn lên nền, không ghi độ sâu nên không che gì
+const additive = {
+  ...flat,
+  depthWriteEnabled: false,
+  blendColorSrcFactor: 'src-alpha' as const,
+  blendColorDstFactor: 'one' as const,
+  blendAlphaSrcFactor: 'zero' as const,
+  blendAlphaDstFactor: 'one' as const,
+}
 
 // buildLayers chạy lại mỗi nhịp phát: dữ liệu dẫn xuất phải giữ nguyên tham chiếu, nếu không
 // deck.gl dựng lại hình học của cả sân bay mỗi lần
@@ -148,6 +244,21 @@ function derive(airport: Airport) {
     designators: airport.runways.flatMap(runwayDesignators),
     blocks: airport.buildings.filter((d) => d.kind === 'inside' || d.kind === 'outside'),
     anchor: [airport.anchor],
+    // vạch dẫn vào chỗ đỗ: từ mũi máy bay chạy lùi ra đường lăn
+    leadIns: stands.map(({ x, y, heading_deg, scale }): Point2[] => {
+      const [ux, uy] = modelMatrix(heading_deg, scale)
+      return [
+        [x + ux * 20, y + uy * 20],
+        [x - ux * 42, y - uy * 42],
+      ]
+    }),
+    glows: [
+      ...stands.map((s): Glow => glow(standLamp(s), 62, SCENE.lamp, 70)),
+      ...props.lamps.map(([x, y]) => glow([x, y], 34, SCENE.lamp, 62)),
+      ...details
+        .flatMap((d) => d.lights)
+        .map((l) => glow(fromAnchor(airport.anchor, l.position), 13, lightRgb(l.kind), 120)),
+    ],
     labels: [
       ...airport.buildings
         // nhãn ngắn "Nhà ga T1" cho đỡ chồng; nhà ga không có số thì không ghi
@@ -172,6 +283,7 @@ function cached(airport: Airport) {
 // Lớp phẳng của sân bay, vẽ trước vòng tầm và vùng cấm
 export function airportGround(airport: Airport): Layer[] {
   const data = cached(airport)
+  const meters = metersFrom(airport.anchor)
   return [
     new PolygonLayer<Airport['aprons'][number]>({
       id: 'airport-aprons',
@@ -195,7 +307,7 @@ export function airportGround(airport: Airport): Layer[] {
       id: 'airport-runways',
       data: airport.runways,
       getPath: (d) => d.path,
-      getColor: tokenRgb('canvas'),
+      getColor: SCENE.asphalt,
       getWidth: (d) => d.width_m,
       widthMinPixels: 4,
       parameters: flat,
@@ -204,17 +316,37 @@ export function airportGround(airport: Airport): Layer[] {
       id: 'airport-markings',
       data: data.markings,
       getPolygon: (d) => d,
-      getFillColor: [...tokenRgb('ink'), 210],
+      getFillColor: [...SCENE.paint, 210],
       stroked: false,
       parameters: flat,
     }),
-    new ScatterplotLayer<LonLat>({
+    new PathLayer<Point2[]>({
+      ...meters,
+      id: 'airport-lead-ins',
+      data: data.leadIns,
+      getPath: (d) => d,
+      getColor: blend('line', 'warning', 0.45),
+      getWidth: 0.7,
+      parameters: flat,
+    }),
+    // đèn sân đỗ, đèn phố, đèn đường băng: chung một lớp để chỉ tốn một lệnh vẽ
+    new GlowLayer<Glow>({
+      ...meters,
+      id: 'airport-glows',
+      data: data.glows,
+      getPosition: (d) => d.position,
+      getRadius: (d) => d.radius_m,
+      radiusMinPixels: 2.5,
+      getFillColor: (d) => d.color,
+      parameters: additive,
+    }),
+    new ScatterplotLayer<RunwayLight>({
       id: 'airport-lights',
       data: data.lights,
-      getPosition: (d) => d,
-      getRadius: 2.2,
-      radiusMinPixels: 1,
-      getFillColor: tokenRgb('ink'),
+      getPosition: (d) => d.position,
+      getRadius: 1.3,
+      radiusMinPixels: 0.8,
+      getFillColor: (d) => lightRgb(d.kind),
       parameters: flat,
     }),
     new TextLayer<ReturnType<typeof runwayDesignators>[number]>({
@@ -227,7 +359,7 @@ export function airportGround(airport: Airport): Layer[] {
       getSize: 26,
       sizeUnits: 'meters',
       sizeMinPixels: 10,
-      getColor: tokenRgb('ink'),
+      getColor: SCENE.paint,
       fontWeight: 700,
       parameters: flat,
     }),
@@ -242,6 +374,14 @@ export function airportSolids(airport: Airport): Layer[] {
     outside: [...tokenRgb('surface'), 200],
   }
   const data = cached(airport)
+  const meters = metersFrom(airport.anchor)
+  const shadow = {
+    getColor: SCENE.shadow,
+    _lighting: 'flat' as const,
+    parameters: { depthCompare: 'always' as const, depthWriteEnabled: false },
+  }
+  const fixedShadow = shadowMatrix(0)
+  const fixedModel = modelMatrix(0)
   return [
     new PolygonLayer<Building>({
       id: 'airport-buildings',
@@ -253,31 +393,60 @@ export function airportSolids(airport: Airport): Layer[] {
       // khối dựng sáng hơn mô hình dưới cùng một nguồn sáng, nên hạ độ phản xạ
       material: { ambient: 0.35, diffuse: 0.22, shininess: 4, specularColor: [10, 14, 20] },
     }),
-    // bóng đổ: vẽ lại chính mô hình, ép bẹp xuống đất theo một hướng nắng
-    new ScenegraphLayer<LonLat>({
-      id: 'airport-shadow',
-      data: data.anchor,
-      getPosition: (d) => d,
-      scenegraph: `${import.meta.env.BASE_URL}airport/airport.glb`,
-      getTransformMatrix: [1, 0, 0, 0, 0.9, 0.65, 0, 0, 0, -1, 0, 0, 0, 0, 0.2, 1],
-      getColor: tokenRgb('canvas'),
-      _lighting: 'flat',
-      parameters: { depthCompare: 'always', depthWriteEnabled: false },
+    ...['airport', 'airport-bridges'].map(
+      (name) =>
+        new ScenegraphLayer<LonLat>({
+          ...shadow,
+          id: `${name}-shadow`,
+          data: data.anchor,
+          getPosition: (d) => d,
+          scenegraph: glb(name),
+          getTransformMatrix: fixedShadow,
+        }),
+    ),
+    new ScenegraphLayer<Stand>({
+      ...meters,
+      ...shadow,
+      id: 'aircraft-shadow',
+      data: stands,
+      getPosition: (d) => [d.x, d.y, 0],
+      scenegraph: glb('aircraft'),
+      getTransformMatrix: (d) => shadowMatrix(d.heading_deg, d.scale),
     }),
-    new ScenegraphLayer<LonLat>({
-      id: 'airport-model',
-      data: data.anchor,
-      getPosition: (d) => d,
-      scenegraph: `${import.meta.env.BASE_URL}airport/airport.glb`,
-      getOrientation: [0, 0, 90], // glTF trục Y là trục đứng
+    // [tên lớp, file]: phần cố định của sân bay, gốc đặt tại anchor
+    ...[
+      ['airport-model', 'airport'],
+      ['airport-bridges', 'airport-bridges'],
+      ['airport-ribs', 'airport-ribs'],
+    ].map(
+      ([id, name]) =>
+        new ScenegraphLayer<LonLat>({
+          id,
+          data: data.anchor,
+          getPosition: (d) => d,
+          scenegraph: glb(name),
+          getTransformMatrix: fixedModel,
+          _lighting: 'pbr',
+        }),
+    ),
+    // một mô hình (máy bay và xe phục vụ quanh nó) vẽ lặp ở mọi chỗ đỗ
+    new ScenegraphLayer<Stand>({
+      ...meters,
+      id: 'aircraft',
+      data: stands,
+      getPosition: (d) => [d.x, d.y, 0],
+      scenegraph: glb('aircraft'),
+      getTransformMatrix: (d) => modelMatrix(d.heading_deg, d.scale),
       _lighting: 'pbr',
     }),
-    new ScenegraphLayer<LonLat>({
-      id: 'airport-ribs',
-      data: data.anchor,
-      getPosition: (d) => d,
-      scenegraph: `${import.meta.env.BASE_URL}airport/airport-ribs.glb`,
-      getOrientation: [0, 0, 90],
+    new ScenegraphLayer<number[]>({
+      ...meters,
+      id: 'trees',
+      data: props.trees,
+      getPosition: ([x, y]) => [x, y, 0],
+      scenegraph: glb('tree'),
+      // xoay và cỡ suy từ tọa độ để cây không giống hệt nhau
+      getTransformMatrix: ([x, y]) => modelMatrix(x * 67, 0.8 + (Math.abs(y) % 5) * 0.12),
       _lighting: 'pbr',
     }),
     new TextLayer<{ text: string; position: Xyz }>({
@@ -302,35 +471,74 @@ type MeterProps = {
   coordinateOrigin: Xyz
 }
 
+// Tháp cao 25 m chỉ còn vài điểm ảnh khi nhìn cả sân bay: ở xa phóng to để giữ cỡ trên màn hình,
+// lại gần thì về đúng tỉ lệ
+export function gnbScale(zoom: number | null) {
+  if (zoom === null) return 1
+  return Math.min(GNB_SCALE.max, Math.max(1, 2 ** (GNB_SCALE.true_size_zoom - zoom)))
+}
+
+const GNB_HEADING_DEG = 20 // xoay cho thấy hai mặt tháp và hai sector ở góc camera của video
+const GNB_MODEL_HEIGHT_M = 25 // độ cao tâm ăng-ten trong gnb-tower.glb
+
+export function gnbTower(meta: Meta, meters: MeterProps, zoom: number | null): Layer[] {
+  const [gx, gy, gz] = meta.gnb_m
+  const base = {
+    ...meters,
+    data: [meta.gnb_m],
+    getPosition: [gx, gy, 0] as Xyz,
+    scenegraph: glb('gnb-tower'),
+    sizeScale: (gnbScale(zoom) * gz) / GNB_MODEL_HEIGHT_M,
+  }
+  return [
+    new GlowLayer<Xyz>({
+      ...meters,
+      id: 'gnb-glow',
+      data: base.data,
+      getPosition: base.getPosition,
+      getRadius: 34 * base.sizeScale,
+      getFillColor: [...tokenRgb('accent'), 130],
+      parameters: additive,
+      updateTriggers: { getRadius: base.sizeScale },
+    }),
+    new ScenegraphLayer<Xyz>({
+      ...base,
+      id: 'gnb-shadow',
+      getTransformMatrix: shadowMatrix(GNB_HEADING_DEG),
+      getColor: SCENE.shadow,
+      _lighting: 'flat',
+      parameters: { depthCompare: 'always', depthWriteEnabled: false },
+    }),
+    new ScenegraphLayer<Xyz>({
+      ...base,
+      id: 'gnb-tower',
+      getTransformMatrix: modelMatrix(GNB_HEADING_DEG),
+      _lighting: 'pbr',
+    }),
+  ]
+}
+
 // Trạm thu, thiết bị phát và hành lang lấy từ meta.json của lần chạy
 export function runSolids(
   meta: Meta,
   meters: MeterProps,
   showCorridor: boolean,
   target: Xyz | null,
+  zoom: number | null = null,
 ): Layer[] {
   const [gx, gy, gz] = meta.gnb_m
+  const antenna: Xyz = [gx, gy, gz * gnbScale(zoom)] // tâm ăng-ten của tháp đang vẽ
   const ues = (meta.ues_m ?? []).map((p, i) => ({ text: `Thiết bị phát ${i + 1}`, position: p }))
   // đường tín hiệu minh họa: thiết bị phát → mục tiêu → trạm; không phải số đo
-  const links: Xyz[][] = target ? [...ues.map((u) => [u.position, target]), [target, meta.gnb_m]] : []
+  const links: Xyz[][] = target ? [...ues.map((u) => [u.position, target]), [target, antenna]] : []
   const corridors = showCorridor ? meta.zones.map(corridorShape).filter((c) => c !== null) : []
   return [
-    new ColumnLayer<Xyz>({
-      ...meters,
-      id: 'gnb-mast',
-      data: [[gx, gy, 0]],
-      getPosition: (d) => d,
-      getElevation: gz,
-      radius: 3,
-      extruded: true,
-      getFillColor: tokenRgb('accent'),
-    }),
     new ScatterplotLayer<Xyz>({
       ...meters,
       id: 'gnb-head',
-      data: [[gx, gy, gz]],
+      data: [[gx, gy, antenna[2] * 1.2]], // đỉnh cột thu lôi, không che ăng-ten
       getPosition: (d) => d,
-      getRadius: 6,
+      getRadius: 5,
       radiusUnits: 'pixels',
       billboard: true,
       getFillColor: tokenRgb('accent'),
@@ -363,15 +571,15 @@ export function runSolids(
     new TextLayer<{ text: string; position: Xyz }>({
       ...meters,
       id: 'gnb-label',
-      data: [{ text: 'Trạm 5G', position: meta.gnb_m }],
+      data: [{ text: 'Trạm 5G', position: [gx, gy, antenna[2] * 0.55] }],
       getPosition: (d) => d.position,
       getText: (d) => d.text,
       getColor: tokenRgb('accent'),
       getSize: 15,
       fontWeight: 700,
-      // bên phải chân cột: phía trên bị nhãn UAV đè, bên trái bị đường tín hiệu cắt ngang
+      // bên phải tháp: phía trên bị nhãn UAV đè, bên trái bị đường tín hiệu cắt ngang
       getTextAnchor: 'start',
-      getPixelOffset: [14, 20],
+      getPixelOffset: [24, 0],
       characterSet: 'auto',
       fontFamily: 'Be Vietnam Pro, sans-serif',
       background: true,

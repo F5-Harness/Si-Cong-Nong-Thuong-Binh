@@ -2,7 +2,7 @@ import type { Layer } from '@deck.gl/core'
 import { LineLayer, PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { LEVEL_INFO } from '../components/levels'
 import { meters as formatMeters } from '../features/format'
-import { airportGround, airportSolids, runSolids, type Airport } from './airport'
+import { airportGround, airportSolids, gnbTower, runSolids, type Airport } from './airport'
 import { CLUSTER_RADIUS_PX, RING_RADII_M } from '../config'
 import type { Meta, Run } from '../data/schema'
 import { formatClock, type Point, type TrackState } from '../data/select'
@@ -242,8 +242,15 @@ export function buildLayers(
     ringLabels,
     zones,
     ...(airport ? airportSolids(airport).map((l) => l.clone(scene)) : []),
+    ...gnbTower(run.meta, meters, zoom).map((l) => l.clone(scene)),
     ...(tilted
-      ? runSolids(run.meta, meters, showCorridor, selected.find((s) => !s.lost)?.position ?? null)
+      ? runSolids(
+          run.meta,
+          meters,
+          showCorridor,
+          selected.find((s) => !s.lost)?.position ?? null,
+          zoom,
+        )
       : []),
     shadows,
     dropLines,

@@ -29,7 +29,7 @@ import { lonLatBounds, toLonLat } from './view'
 const BASEMAP_URL = 'https://tiles.openfreemap.org/styles/dark'
 // Ranh giới sân bay lấy từ OpenStreetMap (ODbL), nên mất nền vẫn phải ghi nguồn
 const OSM_CREDIT = '© OpenStreetMap contributors'
-const AIRPORT_NOTE = 'Sân bay 3D và đường tín hiệu: minh họa (© OpenStreetMap)'
+const AIRPORT_NOTE = 'Sân bay 3D, tháp trạm 5G (phóng to) và đường tín hiệu: minh họa (© OpenStreetMap)'
 const TOGGLE = `${BUTTON} backdrop-blur aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent bg-surface/90`
 
 // MapLibre 6 không tự tìm được worker khi đóng gói bằng Vite

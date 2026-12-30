@@ -2,7 +2,17 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { Meta, SCHEMA_VERSION } from '../data/schema'
-import { airportSolids, corridorShape, runwayDesignators, type Airport } from './airport'
+import {
+  airportSolids,
+  corridorShape,
+  gnbScale,
+  modelMatrix,
+  runwayDesignators,
+  runwayDetails,
+  shadowMatrix,
+  stands,
+  type Airport,
+} from './airport'
 import data from './tsn-airport.json'
 
 const airport = data as unknown as Airport
@@ -140,39 +150,160 @@ describe('khối 3D của sân bay', () => {
   })
 })
 
-describe('gân mái nhà ga', () => {
-  // miếng gân úp xuống thì bắt sáng sai, mái nhìn thành nét đứt
-  it('mọi tam giác đều quay mặt lên trên', () => {
-    const file = readFileSync(new URL('../../public/airport/airport-ribs.glb', import.meta.url))
-    const jsonLength = file.readUInt32LE(12)
-    const gltf = JSON.parse(file.subarray(20, 20 + jsonLength).toString('utf8'))
-    const bin = file.subarray(28 + jsonLength)
-    const read = (index: number) => {
-      const accessor = gltf.accessors[index]
-      const view = gltf.bufferViews[accessor.bufferView]
-      const start = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0)
-      if (accessor.componentType === 5126)
-        return Array.from({ length: accessor.count * 3 }, (_, i) => bin.readFloatLE(start + i * 4))
-      const size = accessor.componentType === 5123 ? 2 : 4
-      return Array.from({ length: accessor.count }, (_, i) =>
-        size === 2 ? bin.readUInt16LE(start + i * 2) : bin.readUInt32LE(start + i * 4),
-      )
+// đọc hình học trong file .glb, tách tam giác theo tên màu (UV chọn ô trong bảng màu)
+function readGlb(name: string) {
+  const file = readFileSync(new URL(`../../public/airport/${name}.glb`, import.meta.url))
+  const jsonLength = file.readUInt32LE(12)
+  const gltf = JSON.parse(file.subarray(20, 20 + jsonLength).toString('utf8'))
+  const bin = file.subarray(28 + jsonLength)
+  const read = (index: number): number[] => {
+    const accessor = gltf.accessors[index]
+    const view = gltf.bufferViews[accessor.bufferView]
+    const start = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0)
+    const width = { SCALAR: 1, VEC2: 2, VEC3: 3 }[accessor.type as 'SCALAR' | 'VEC2' | 'VEC3']
+    const at = (i: number) => {
+      if (accessor.componentType === 5126) return bin.readFloatLE(start + i * 4)
+      return accessor.componentType === 5123
+        ? bin.readUInt16LE(start + i * 2)
+        : bin.readUInt32LE(start + i * 4)
     }
-    let down = 0
-    let total = 0
-    for (const mesh of gltf.meshes)
-      for (const primitive of mesh.primitives) {
-        const p = read(primitive.attributes.POSITION)
-        const index = read(primitive.indices)
-        for (let t = 0; t < index.length; t += 3) {
-          const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3]
-          // thành phần Y (trục đứng của glTF) của (b − a) × (c − a)
-          const y = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2])
-          total++
-          if (y < 0) down++
-        }
+    return Array.from({ length: accessor.count * width }, (_, i) => at(i))
+  }
+  const [mesh] = gltf.meshes
+  const [{ attributes, indices }] = mesh.primitives
+  const colors: string[] = mesh.extras.colors
+  const [positions, normals, uv] = [attributes.POSITION, attributes.NORMAL, attributes.TEXCOORD_0].map(read)
+  const index = read(indices)
+  const byColor = new Map<string, number[]>()
+  for (let t = 0; t < index.length; t += 3) {
+    const color = colors[Math.floor(uv[index[t] * 2] * colors.length)]
+    if (!byColor.has(color)) byColor.set(color, [])
+    byColor.get(color)!.push(index[t], index[t + 1], index[t + 2])
+  }
+  const primitives = [...byColor].map(([color, own]) => ({ color, positions, normals, index: own }))
+  return { bytes: file.length, drawCalls: gltf.meshes.length * mesh.primitives.length, primitives }
+}
+
+type Primitive = ReturnType<typeof readGlb>['primitives'][number]
+
+// pháp tuyến theo chiều quấn (b − a) × (c − a) của từng tam giác; trục Y của glTF là trục đứng
+function faceNormals({ positions: p, index }: Primitive) {
+  const out: { normal: [number, number, number]; corners: number[] }[] = []
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3]
+    const [a, b, c] = corners
+    const [u, v] = [b, c].map((k) => [0, 1, 2].map((i) => p[k + i] - p[a + i]))
+    out.push({
+      normal: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+      corners,
+    })
+  }
+  return out
+}
+
+const heights = (parts: Primitive[]) =>
+  parts.flatMap((p) => p.index.map((i) => p.positions[i * 3 + 1]))
+
+const MODELS = [
+  'airport',
+  'airport-bridges',
+  'airport-ribs',
+  'aircraft',
+  'gnb-tower',
+  'tree',
+]
+
+describe('mô hình .glb', () => {
+  it.each(MODELS)('%s: dưới trần 1024 KB, pháp tuyến cùng phía với mặt tam giác', (name) => {
+    const { bytes, drawCalls, primitives } = readGlb(name)
+    expect(drawCalls).toBe(1) // nhiều lệnh vẽ làm cảnh tụt dưới 60 khung/giây
+    expect(bytes).toBeLessThan(1024 * 1024)
+    let wrong = 0
+    for (const primitive of primitives)
+      for (const { normal, corners } of faceNormals(primitive)) {
+        const area = Math.hypot(...normal)
+        if (area < 1e-4) continue // tam giác suy biến không có hướng
+        const mean = [0, 1, 2].map((i) =>
+          corners.reduce((sum, k) => sum + primitive.normals[k + i], 0),
+        )
+        if (normal[0] * mean[0] + normal[1] * mean[1] + normal[2] * mean[2] <= 0) wrong++
       }
-    expect(total).toBeGreaterThan(100)
-    expect(down).toBe(0)
+    expect(wrong).toBe(0)
+  })
+
+  // miếng gân hay mái úp xuống thì bắt sáng sai, mái nhìn thành nét đứt
+  it.each([
+    ['airport-ribs', ['rib', 'skylight']],
+    ['airport', ['roof', 'hangar_roof']],
+  ])('%s: mọi tam giác của mái đều không úp xuống', (name, materials) => {
+    const parts = readGlb(name).primitives.filter((p) => materials.includes(p.color))
+    expect(parts).toHaveLength(materials.length)
+    const faces = parts.flatMap(faceNormals)
+    expect(faces.length).toBeGreaterThan(100)
+    // diềm mái là mặt đứng, thành phần đứng xấp xỉ 0
+    const down = faces.filter(({ normal }) => normal[1] < -1e-3 * Math.hypot(...normal))
+    expect(down).toHaveLength(0)
+  })
+
+  it('tháp trạm 5G đứng trên mặt đất, tấm ăng-ten ở độ cao 25 m', () => {
+    const { primitives } = readGlb('gnb-tower')
+    expect(Math.min(...heights(primitives))).toBeCloseTo(0, 1)
+    const faces = primitives.filter((p) => p.color === 'panel')
+    expect(heights(faces).some((y) => y > 26 && y < 27)).toBe(true)
+    expect(heights(faces).some((y) => y > 23 && y < 24)).toBe(true)
+  })
+
+  it('bánh máy bay chạm đất, mũi hướng +x', () => {
+    const { primitives } = readGlb('aircraft')
+    expect(Math.min(...heights(primitives))).toBeCloseTo(0, 1)
+    const xs = primitives
+      .filter((p) => p.color === 'tail')
+      .flatMap((p) => p.index.filter((i) => p.positions[i * 3 + 1] > 8).map((i) => p.positions[i * 3]))
+    expect(Math.max(...xs)).toBeLessThan(0) // cánh đuôi đứng ở phía −x
+  })
+})
+
+describe('chỗ đỗ máy bay', () => {
+  it('không máy bay nào chồng lên nhau', () => {
+    expect(stands.length).toBeGreaterThan(20)
+    for (const [i, a] of stands.entries())
+      for (const b of stands.slice(i + 1))
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(17.5 * (a.scale + b.scale))
+  })
+
+  it('ma trận quay mũi theo heading, bóng nằm sát đất', () => {
+    const north = modelMatrix(90, 2)
+    expect(north[0]).toBeCloseTo(0)
+    expect(north[1]).toBeCloseTo(2) // mũi (+x của glTF) chỉ về bắc
+    expect(north[6]).toBe(2) // +y của glTF thành trục cao
+    const shadow = shadowMatrix(90, 2)
+    expect([shadow[2], shadow[6], shadow[10]]).toEqual([0, 0, 0])
+  })
+})
+
+describe('đèn đường băng', () => {
+  it('có hàng đèn thềm ngang ở đúng hai đầu và đèn tiếp cận nằm ngoài đường băng', () => {
+    const runway = {
+      ref: '09/27',
+      width_m: 46,
+      path: [
+        [106.64, 10.8],
+        [106.66, 10.8],
+      ] as [number, number][],
+    }
+    const { lights } = runwayDetails(runway)
+    const at = (kind: string) => lights.filter((l) => l.kind === kind).map((l) => l.position[0])
+    expect(at('threshold').filter((x) => x < 106.64)).toHaveLength(11)
+    expect(at('threshold').filter((x) => x > 106.66)).toHaveLength(11)
+    expect(at('approach').every((x) => x < 106.64 || x > 106.66)).toBe(true)
+  })
+})
+
+describe('cỡ tháp trạm 5G', () => {
+  it('đúng tỉ lệ khi lại gần, phóng to có giới hạn khi ở xa', () => {
+    expect(gnbScale(null)).toBe(1)
+    expect(gnbScale(18)).toBe(1)
+    expect(gnbScale(16.5)).toBeCloseTo(2)
+    expect(gnbScale(12)).toBe(4)
   })
 })
