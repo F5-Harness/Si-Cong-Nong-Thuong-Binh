@@ -24,6 +24,7 @@ Cần biết gì thì mở file nào. Mỗi chủ đề một file nguồn: sử
 | Dàn ý và phân công viết thuyết minh | [ho-so/thuyet-minh.md](ho-so/thuyet-minh.md) |
 | Người dùng, tình huống sử dụng, luồng thao tác | [ux/persona-flow.md](ux/persona-flow.md) |
 | Storyboard, lời thoại và màn hình cần cho video demo | [ho-so/storyboard-video.md](ho-so/storyboard-video.md) |
+| ADR 0001: chọn số tone SRS K = 1632 (TS 38.211) | [adr/0001-srs-tones.md](adr/0001-srs-tones.md) |
 
 Thư mục dùng khi có nội dung:
 
