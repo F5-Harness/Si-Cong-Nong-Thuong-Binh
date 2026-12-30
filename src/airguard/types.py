@@ -19,13 +19,19 @@ from __future__ import annotations
 import math
 import numbers
 import operator
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, get_args
+
+import numpy as np
 
 AlertLevel = Literal["theo_doi", "canh_bao", "khan"]
 """Mức cảnh báo, tăng dần: theo dõi, cảnh báo, khẩn."""
 
 ALERT_LEVELS: tuple[str, ...] = get_args(AlertLevel)
+
+_TRACK_STATE = ("x", "y", "z", "vx", "vy", "vz")
+"""Thứ tự trạng thái của ``Track``, cũng là thứ tự hàng và cột của ``Track.cov``."""
 
 
 def _index(name: str, value: object) -> int:
@@ -51,6 +57,49 @@ def _finite(name: str, value: object) -> float:
     if not math.isfinite(result):
         raise ValueError(f"{name} phải là số hữu hạn, nhận {value!r}")
     return result
+
+
+def _covariance(name: str, value: object, size: int) -> tuple[tuple[float, ...], ...]:
+    """Ma trận hiệp phương sai ``size × size`` dạng tuple các tuple ``float`` của Python.
+
+    Nhận mảng NumPy hoặc list lồng. Ma trận phải đối xứng đúng tuyệt đối (không có ngưỡng
+    sai số: bên tạo tự đối xứng hóa ``(P + Pᵀ) / 2``) và xác định dương (NEES cần nghịch
+    đảo).
+    """
+    if isinstance(value, np.ndarray):
+        if value.shape != (size, size):
+            raise ValueError(f"{name} phải có shape ({size}, {size}), nhận {value.shape}")
+        rows = value.tolist()
+    else:
+        rows = value
+    if isinstance(rows, (str, bytes)) or not isinstance(rows, Sequence):
+        raise TypeError(f"{name} phải là ma trận {size}×{size}, nhận {type(value).__name__}")
+    if len(rows) != size:
+        raise ValueError(f"{name} phải có {size} hàng, nhận {len(rows)}")
+    for i, row in enumerate(rows):
+        if isinstance(row, (str, bytes)) or not isinstance(row, Sequence):
+            raise TypeError(f"{name}[{i}] phải là một hàng {size} số, nhận {type(row).__name__}")
+        if len(row) != size:
+            raise ValueError(f"{name}[{i}] phải có {size} phần tử, nhận {len(row)}")
+    matrix = tuple(
+        tuple(_finite(f"{name}[{i}][{j}]", v) for j, v in enumerate(row))
+        for i, row in enumerate(rows)
+    )
+    p = np.array(matrix)
+    asym = np.argwhere(p != p.T)
+    if asym.size:
+        i, j = (int(k) for k in asym[0])
+        raise ValueError(
+            f"{name} phải đối xứng đúng tuyệt đối: {name}[{i}][{j}] = {matrix[i][j]!r} khác "
+            f"{name}[{j}][{i}] = {matrix[j][i]!r}; đối xứng hóa (P + Pᵀ) / 2 trước khi tạo"
+        )
+    try:
+        np.linalg.cholesky(p)
+    except np.linalg.LinAlgError:
+        raise ValueError(
+            f"{name} phải xác định dương, nhận trị riêng nhỏ nhất {np.linalg.eigvalsh(p).min():g}"
+        ) from None
+    return matrix
 
 
 def _set(obj: object, name: str, value: object) -> None:
@@ -106,6 +155,10 @@ class Track:
         cpi: chỉ số CPI của trạng thái này.
         x, y, z: vị trí ENU (m).
         vx, vy, vz: vận tốc ENU (m/s).
+        cov: tùy chọn. Ma trận hiệp phương sai 6 × 6 của trạng thái ``[x, y, z, vx, vy,
+            vz]`` ở cuối CPI, cùng thứ tự đó, ENU: khối vị trí m², khối chéo m²/s, khối
+            vận tốc (m/s)². Đối xứng đúng tuyệt đối, xác định dương. ``None`` khi bên tạo
+            không có (mock, stub); tracker EKF thật phải ghi để ``eval`` tính NEES.
     """
 
     track_id: int
@@ -116,12 +169,15 @@ class Track:
     vx: float
     vy: float
     vz: float
+    cov: tuple[tuple[float, ...], ...] | None = None
 
     def __post_init__(self) -> None:
         _set(self, "track_id", _index("track_id", self.track_id))
         _set(self, "cpi", _index("cpi", self.cpi))
-        for name in ("x", "y", "z", "vx", "vy", "vz"):
+        for name in _TRACK_STATE:
             _set(self, name, _finite(name, getattr(self, name)))
+        if self.cov is not None:
+            _set(self, "cov", _covariance("cov", self.cov, len(_TRACK_STATE)))
 
 
 @dataclass(frozen=True, slots=True)

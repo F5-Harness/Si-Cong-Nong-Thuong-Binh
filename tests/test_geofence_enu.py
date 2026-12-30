@@ -584,7 +584,7 @@ def test_tsn_geojson_strict_polygon_containment_parallel_runways_and_metadata(re
     by_id = {f["properties"]["id"]: f for f in data["features"]}
     boundary_enu = geojson_feature_to_enu(by_id["TSN-AERODROME"], TSN_ORIGIN)
 
-    # Ray-casting proves ENU origin (0, 0) lies strictly inside the 223-vertex aerodrome polygon
+    # Ray-casting proves ENU origin (0, 0) lies strictly inside the aerodrome polygon
     assert _point_in_polygon_2d(0.0, 0.0, boundary_enu[:, :2])
 
     rwy_north = geojson_feature_to_enu(by_id["TSN-RWY-07L-25R"], TSN_ORIGIN)
@@ -610,3 +610,16 @@ def test_tsn_geojson_strict_polygon_containment_parallel_runways_and_metadata(re
         assert rwy[:, 0].max() <= boundary_enu[:, 0].max()
         assert boundary_enu[:, 1].min() <= rwy[:, 1].min()
         assert rwy[:, 1].max() <= boundary_enu[:, 1].max()
+
+
+@pytest.mark.parametrize(
+    ("lon_deg", "lat_deg"),
+    [(106.6590, 10.8080), (106.6570, 10.8088), (106.6600, 10.8076)],
+)
+def test_tsn_boundary_has_no_spike_cut_into_the_airport(repo_root, lon_deg, lat_deg):
+    """Two misplaced OSM nodes once cut a ~700 m spike out of the aerodrome polygon."""
+    data = load_geojson(repo_root / "data" / "geo" / "tsn.geojson")
+    by_id = {f["properties"]["id"]: f for f in data["features"]}
+    boundary_enu = geojson_feature_to_enu(by_id["TSN-AERODROME"], TSN_ORIGIN)
+    east_m, north_m, _ = to_enu(lon_deg, lat_deg, origin=TSN_ORIGIN)
+    assert _point_in_polygon_2d(float(east_m), float(north_m), boundary_enu[:, :2])

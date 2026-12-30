@@ -25,7 +25,7 @@ Mở địa chỉ Vite in ra. Tham số trên URL:
 | `?run=<thư mục>` | lần chạy khác, đường dẫn tính từ `public/` |
 | `?fixture=1` hoặc `?fixture=30` | dữ liệu giả sinh trong trình duyệt, không cần Python |
 
-Giao diện đọc **schema 2**. Nếu lệnh mock của nhánh đang dùng còn sinh schema 1 (PR #61 chưa merge), trang sẽ báo lỗi `schema_version`; khi đó dùng `?fixture=30` hoặc sinh mock từ nhánh của #61. `public/data/` không commit.
+Giao diện đọc **schema 3** ([hợp đồng dữ liệu](../docs/data-contract.md)). Thư mục mock sinh trước khi lên schema 3 (PR #107) là schema 2, trang sẽ báo lỗi `schema_version`: chạy lại lệnh sinh mock ở trên, hoặc dùng `?fixture=30`. `public/data/` không commit.
 
 Bản đồ nền tải từ OpenFreeMap; không có mạng thì hiện nền trống và vẫn ghi nguồn OpenStreetMap.
 
@@ -41,3 +41,5 @@ npm --prefix frontend run test
 npm --prefix frontend run build
 npm --prefix frontend run preview   # mở thử bản build
 ```
+
+CI chạy ba lệnh đầu (job `frontend` trong `.github/workflows/ci.yml`) khi PR sửa `frontend/`, và mỗi lần push vào `dev`, `main`. Máy có `make`: `make web-test`.
