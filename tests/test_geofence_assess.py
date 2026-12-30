@@ -326,11 +326,11 @@ class TestHysteresisAndOrdering:
 
 class TestRealScenarioTrajectories:
     def test_s1_transitions_through_all_three_levels(self) -> None:
-        """PR #93 S1 trajectory starts outside aerodrome, enters aerodrome, then corridor."""
+        """S1 trajectory starts outside aerodrome, enters aerodrome, then corridor."""
         cfg = load_scenario("S1")
         cpi_s = cpi_duration_s(cfg)
-        p0 = np.array([400.0, 680.0, 120.0])
-        v0 = np.array([-2.0, -6.7, 0.0])
+        p0 = np.array(cfg["scenario"]["uav"]["start_m"], dtype=float)
+        v0 = np.array(cfg["scenario"]["uav"]["velocity_mps"], dtype=float)
         tracks = [_track(c, *(p0 + (c + 1) * cpi_s * v0), *v0) for c in range(187)]
         alerts = assess(tracks, cfg)
         levels = [a.level for a in alerts]
@@ -340,17 +340,64 @@ class TestRealScenarioTrajectories:
         assert levels.index("canh_bao") < levels.index("khan")
 
     def test_s2_crosses_aerodrome_without_entering_corridor(self) -> None:
-        """PR #93 S2 trajectory enters TSN-AERODROME (canh_bao) and never triggers khan."""
-        cfg = load_scenario("S1")
+        """S2 trajectory enters TSN-AERODROME (canh_bao) and never triggers khan."""
+        cfg = load_scenario("S2")
         cpi_s = cpi_duration_s(cfg)
-        p0 = np.array([1250.0, 1250.0, 100.0])
-        v0 = np.array([-7.0, 0.0, 0.0])
+        p0 = np.array(cfg["scenario"]["uav"]["start_m"], dtype=float)
+        v0 = np.array(cfg["scenario"]["uav"]["velocity_mps"], dtype=float)
         tracks = [_track(c, *(p0 + (c + 1) * cpi_s * v0), *v0) for c in range(187)]
         alerts = assess(tracks, cfg)
         levels = [a.level for a in alerts]
         assert levels[0] == "theo_doi"
         assert "canh_bao" in levels
         assert "khan" not in levels
+
+    def test_s3_grazes_corridor_boundary_sensitive_to_half_width(self) -> None:
+        """S3 starts just outside the configured corridor half-width and crosses into khan.
+
+        Measures distance from S3 trajectory to the corridor built from
+        ``geofence.corridor_half_width_m`` so changing corridor width turns this test red (#101).
+        """
+        cfg = load_scenario("S3")
+        cpi_s = cpi_duration_s(cfg)
+        p0 = np.array(cfg["scenario"]["uav"]["start_m"], dtype=float)
+        v0 = np.array(cfg["scenario"]["uav"]["velocity_mps"], dtype=float)
+        tracks = [_track(c, *(p0 + (c + 1) * cpi_s * v0), *v0) for c in range(187)]
+
+        _, corridors = load_zones(cfg)
+        dists = [min(cor.horizontal_distance_m(tr.x, tr.y) for cor in corridors) for tr in tracks]
+        alerts = assess(tracks, cfg)
+        levels = [a.level for a in alerts]
+
+        # At configured half-width, S3 starts ~21 m outside corridor (canh_bao) and grazes into khan
+        assert 5.0 < dists[0] < 35.0
+        assert min(dists) == 0.0
+        assert levels[0] == "canh_bao"
+        assert "khan" in levels
+
+        # Narrowing corridor half-width pulls S3 strictly outside for the entire 60 s run
+        narrow_cfg = copy.deepcopy(cfg)
+        narrow_cfg["geofence"]["corridor_half_width_m"] = (
+            cfg["geofence"]["corridor_half_width_m"] - 40.0
+        )
+        _, narrow_corridors = load_zones(narrow_cfg)
+        narrow_dists = [
+            min(cor.horizontal_distance_m(tr.x, tr.y) for cor in narrow_corridors) for tr in tracks
+        ]
+        assert min(narrow_dists) > 0.0
+        assert "khan" not in [a.level for a in assess(tracks, narrow_cfg)]
+
+        # Widening corridor half-width places S3 inside from CPI 0
+        wide_cfg = copy.deepcopy(cfg)
+        wide_cfg["geofence"]["corridor_half_width_m"] = (
+            cfg["geofence"]["corridor_half_width_m"] + 40.0
+        )
+        _, wide_corridors = load_zones(wide_cfg)
+        assert (
+            min(cor.horizontal_distance_m(tracks[0].x, tracks[0].y) for cor in wide_corridors)
+            == 0.0
+        )
+        assert assess(tracks, wide_cfg)[0].level == "khan"
 
 
 class TestConfigAndGeoJsonValidation:

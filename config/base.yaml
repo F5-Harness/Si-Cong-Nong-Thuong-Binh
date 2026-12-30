@@ -61,9 +61,9 @@ tracker:           # @PasserineVKK: Gauss-Newton 3D init + 6D constant-velocity 
   gate_mahalanobis: 50.0          # ASSUMPTION: chi-square innovation gate threshold (6 DOF)
 geofence:          # @PasserineVKK: no-fly polygon + 3D approach corridors (#84)
   geojson_path: data/geo/tsn.geojson
-  corridor_half_width_m: 140.0     # ICAO Annex 14 Table 4-1 Code 4 Precision Approach strip half-width (m)
+  corridor_half_width_m: 140.0     # ICAO Annex 14 Vol. I (Amdt 15) Sec. 3.4.3 Code 3/4 precision strip half-width (m); rectangular shape (no 15% divergence) is ASSUMPTION
   corridor_extension_m: 3000.0     # ASSUMPTION: approach extension beyond each runway threshold (m)
-  approach_slope_deg: 3.0          # ICAO Annex 14 / proposal Sec. 7.5 ILS glide slope (deg)
+  approach_slope_deg: 3.0          # ICAO Annex 10 Vol. I Sec. 3.1.5.1.2 standard ILS glide path angle / proposal Sec. 7.5 (deg)
   corridor_safety_margin_m: 150.0  # ASSUMPTION: base ceiling over runway + vertical margin above 3-deg slope (m)
   t_pred_s: 5.0                    # ASSUMPTION: linear prediction horizon for early "khan" alert (s)
   hysteresis_cpis: 3               # ASSUMPTION: consecutive lower-level CPIs required before stepping down
