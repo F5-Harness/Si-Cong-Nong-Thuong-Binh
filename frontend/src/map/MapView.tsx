@@ -30,13 +30,15 @@ import { lonLatBounds, toLonLat } from './view'
 // Ranh giới sân bay lấy từ OpenStreetMap (ODbL), nên mất nền vẫn phải ghi nguồn
 const OSM_CREDIT = '© OpenStreetMap contributors'
 const AIRPORT_NOTE = 'Sân bay 3D, tháp trạm 5G (phóng to) và đường tín hiệu: minh họa (© OpenStreetMap)'
-const TOGGLE = `${BUTTON} aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent bg-surface`
+const TOGGLE = `${BUTTON} max-xl:px-3 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent bg-surface`
 
 // MapLibre 6 không tự tìm được worker khi đóng gói bằng Vite
 setWorkerUrl(workerUrl)
 
 // Chừa chỗ cho các bảng nổi; co theo cửa sổ để khung nhỏ không bị âm
 function panelPadding() {
+  // dưới xl (1280px) các thẻ nằm ngoài bản đồ nên chỉ chừa lề và nút 3D
+  if (window.innerWidth < 1280) return { top: 32, bottom: 40, left: 24, right: 64 }
   const k = Math.min(1, window.innerWidth / 1440, window.innerHeight / 900)
   return { top: 240 * k, bottom: 200 * k, left: 440 * k, right: 380 * k }
 }
@@ -57,6 +59,7 @@ export function MapView({ run }: { run: Run }) {
   const [map, setMap] = useState<MapInstance | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
   const [tilted, setTilted] = useState(false) // theo góc thật của bản đồ, kể cả khi kéo chuột
+  const landscape = useRef(window.innerWidth > window.innerHeight)
   const states = useTrackStates(run)
   const theme = useTheme((s) => s.theme)
   const [showCorridor, setShowCorridor] = useState(false)
@@ -122,6 +125,14 @@ export function MapView({ run }: { run: Run }) {
           setZoom(e.target.getZoom())
         }}
         onZoom={(e) => setZoom(e.viewState.zoom)}
+        onResize={(e) => {
+          // xoay điện thoại: khung bản đồ đổi hẳn hình dạng nên canh lại cho vừa dữ liệu
+          const now = window.innerWidth > window.innerHeight
+          if (now === landscape.current) return
+          landscape.current = now
+          if (window.innerWidth >= 1280) return
+          e.target.fitBounds(lonLatBounds(run), { padding: panelPadding(), maxZoom: 17, duration: 0 })
+        }}
         onPitch={(e) => setTilted(e.viewState.pitch > 0)}
         initialViewState={{
           bounds: lonLatBounds(run),
@@ -193,7 +204,7 @@ export function MapView({ run }: { run: Run }) {
           })}
       </MapGL>
       {/* một hàng nút; nút 3D đứng yên ở mép phải khi nút xoay hiện ra */}
-      <div className="absolute top-28 right-8 z-10 flex gap-2">
+      <div className="absolute top-3 right-3 z-10 flex gap-2 xl:top-28 xl:right-8">
         {tilted && (
           <button
             type="button"
@@ -207,15 +218,16 @@ export function MapView({ run }: { run: Run }) {
         <button
           type="button"
           aria-pressed={tilted}
+          aria-label="Góc nhìn 3D"
           disabled={!map}
           onClick={() => (tilted ? camera.leave() : camera.enter(MAP_TILT_DEG))}
           className={TOGGLE}
         >
-          Góc nhìn 3D
+          <span className="max-xl:hidden">Góc nhìn </span>3D
         </button>
       </div>
       {/* hàng dưới: hàng trên đã sát thẻ cảnh báo */}
-      <div className="absolute top-40 right-8 z-10 flex gap-2">
+      <div className="absolute top-16 right-3 z-10 flex gap-2 xl:top-40 xl:right-8">
         {tilted && (
           <button
             type="button"
@@ -243,7 +255,7 @@ export function MapView({ run }: { run: Run }) {
       {offline && (
         <p
           role="status"
-          className="absolute top-[4.75rem] right-8 z-10 rounded-card border border-line bg-surface px-4 py-1.5 text-sm text-muted"
+          className="absolute top-30 right-3 z-10 rounded-card border border-line bg-surface px-4 py-1.5 text-sm text-muted xl:top-[4.75rem] xl:right-8"
         >
           Không tải được bản đồ nền. Đang hiển thị nền trống.
         </p>

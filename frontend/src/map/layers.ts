@@ -10,6 +10,7 @@ import { clusterWatch, metersPerPixel, ringsVisible, type Cluster } from './clus
 import { tokenRgb } from './colors'
 import type { Theme } from '../theme'
 import { GlowLayer } from './GlowLayer'
+import { CLUSTER_PX, MARKER_PX, placeLabels, type Offset } from './labels'
 
 // deck.gl chỉ nhớ 3 ảnh phông; ở đây nhiều kiểu chữ hơn nên ảnh bị dựng lại ở mỗi lần vẽ
 TextLayer.fontAtlasCacheLimit = 8
@@ -44,6 +45,20 @@ export function buildLayers(
     // Góc 3D không thêm, để nhãn khỏi chen vào nhãn Khẩn
     (s) => s.id === selectedId || s.current.level === 'danger' || (!tilted && s.current.level === 'warning') || s.lost,
   )
+
+  // góc 3D: nhãn ghi thêm độ cao; một dòng để không che cảnh
+  const labelText = (s: TrackState) => {
+    if (s.lost) return `${s.id} · mất dấu từ ${formatClock(s.seen_s)}`
+    return tilted ? `${s.id} · cao ${formatMeters(s.position[2])}` : s.id
+  }
+  // khi nghiêng, khoảng cách trên màn hình không còn tính được từ mét nên để nhãn ở chỗ mặc định
+  const offsets =
+    zoom === null || tilted
+      ? null
+      : placeLabels(labelled, labelText, metersPerPixel(zoom, lat_deg), selectedId, [
+          ...singles.map((s) => ({ id: s.id, position: s.position, size_px: MARKER_PX })),
+          ...clusters.map((c) => ({ position: c.position, size_px: CLUSTER_PX })),
+        ])
 
   // tô theo mức mà vùng gây ra (docs/ux/design-tokens.md): cấm bay → Cảnh báo, hành lang → Khẩn
   const zoneColor = (z: Meta['zones'][number]) =>
@@ -179,13 +194,13 @@ export function buildLayers(
     updateTriggers: { getSize: [selectedId, tilted] },
   })
 
-  // góc 3D: nhãn ghi thêm độ cao; một dòng để không che cảnh
-  const labelText = (s: TrackState) => {
-    if (s.lost) return `${s.id} · mất dấu từ ${formatClock(s.seen_s)}`
-    return tilted ? `${s.id} · cao ${formatMeters(s.position[2])}` : s.id
-  }
-  // nhãn mất dấu hay đè lên nhãn khác trong 3D: chỉ giữ khi đang chọn
-  const labelData = tilted ? labelled.filter((s) => !s.lost || s.id === selectedId) : labelled
+  // nhãn mất dấu hay đè lên nhãn khác trong 3D: chỉ giữ khi đang chọn.
+  // Góc phẳng: chỉ vẽ nhãn đã có chỗ đứng (placeLabels bỏ nhãn không còn chỗ, giữ nhãn đang chọn và mất dấu)
+  const labelData = tilted
+    ? labelled.filter((s) => !s.lost || s.id === selectedId)
+    : offsets
+      ? labelled.filter((s) => offsets.has(s.id))
+      : labelled
   const labels = new TextLayer<TrackState>({
     ...meters,
     id: 'labels',
@@ -195,9 +210,9 @@ export function buildLayers(
     getText: labelText,
     getColor: tokenRgb('ink'),
     getSize: tilted ? 15 : 13,
-    getPixelOffset: tilted ? [0, 22] : [0, 24],
+    getPixelOffset: (s): Offset => offsets?.get(s.id) ?? (tilted ? [0, 22] : [0, 24]),
     getAlignmentBaseline: tilted ? 'top' : 'center',
-    updateTriggers: { getText: tilted },
+    updateTriggers: { getText: tilted, getPixelOffset: [zoom, tilted, selectedId] },
     fontFamily: 'Be Vietnam Pro, sans-serif',
     fontWeight: 700,
     // 'auto' mà không có nhãn nào thì ảnh phông cao 0 px, WebGL báo "texSubImage2D: no canvas"

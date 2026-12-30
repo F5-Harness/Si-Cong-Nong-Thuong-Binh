@@ -19,7 +19,7 @@ function Item({ mark, color, children }: { mark: string; color: string; children
 export function Legend({ run }: { run: Run }) {
   const { zones } = run.meta
   return (
-    <section data-testid="chú giải" aria-label="Chú giải bản đồ" className={`${CARD} px-4 py-2 text-xs text-muted`}>
+    <section data-testid="chú giải" aria-label="Chú giải bản đồ" className={`${CARD} order-7 shrink-0 px-4 py-2 text-xs text-muted xl:order-none`}>
       <p className="flex flex-wrap gap-x-3">
         {/* vùng không có kind là vùng một lớp: vào vùng là Khẩn nên tô đỏ */}
         {zones.some((z) => !z.kind) && (

@@ -32,9 +32,9 @@ export function Banner({ states }: { states: TrackState[] }) {
   return (
     <section
       role="status"
-      className={`pointer-events-auto animate-rise rounded-card border px-5 py-4 backdrop-blur motion-reduce:animate-none ${LEVEL_INFO[tone].colors} ${tone === 'watch' ? 'border-line' : 'border-current'} ${tone === 'danger' ? 'shadow-glow' : 'shadow-card'}`}
+      className={`pointer-events-auto animate-rise rounded-card border px-4 py-3 xl:px-5 xl:py-4 backdrop-blur motion-reduce:animate-none ${LEVEL_INFO[tone].colors} ${tone === 'watch' ? 'border-line' : 'border-current'} ${tone === 'danger' ? 'shadow-glow' : 'shadow-card'}`}
     >
-      <p className="text-3xl font-extrabold uppercase">
+      <p className="text-2xl font-extrabold xl:text-3xl uppercase">
         <span className={tone === 'watch' ? '' : 'animate-pulse motion-reduce:animate-none'}>
           {LEVEL_INFO[tone].symbol}
         </span>{' '}

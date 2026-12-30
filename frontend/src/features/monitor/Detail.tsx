@@ -7,7 +7,7 @@ const LEVEL_TEXT = { watch: 'text-watch-ink', warning: 'text-warning-ink', dange
 export function Detail({ target, cpi_s }: { target: TrackState | undefined; cpi_s: number }) {
   if (!target) {
     return (
-      <section className={`${CARD} p-5 text-sm text-muted`}>
+      <section className={`${CARD} order-4 shrink-0 p-5 text-sm xl:order-none text-muted`}>
         Chọn một mục tiêu trên bản đồ hoặc trong danh sách.
       </section>
     )
@@ -21,7 +21,7 @@ export function Detail({ target, cpi_s }: { target: TrackState | undefined; cpi_
     [current.zone_kind === 'corridor' ? 'Trong hành lang' : 'Trong vùng', inZone_s === null ? '—' : `${inZone_s.toFixed(1)} s`],
   ]
   return (
-    <section aria-labelledby="detail" className={`${CARD} ${LIFT} min-h-0 overflow-auto p-5`}>
+    <section aria-labelledby="detail" className={`${CARD} ${LIFT} order-4 shrink-0 p-5 xl:order-none xl:min-h-0 xl:shrink xl:overflow-auto`}>
       <h2 id="detail" className="mb-2 font-bold">
         {id} đang chọn
       </h2>

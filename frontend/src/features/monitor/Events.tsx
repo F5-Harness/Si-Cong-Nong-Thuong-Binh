@@ -7,7 +7,7 @@ import { levelEvents } from './model'
 export function Events({ states }: { states: TrackState[] }) {
   const select = useRunStore((s) => s.select)
   return (
-    <section aria-labelledby="events" className={`${CARD} ${LIFT} flex h-40 shrink-0 flex-col p-4`}>
+    <section aria-labelledby="events" className={`${CARD} ${LIFT} order-6 flex h-52 xl:order-none xl:h-40 shrink-0 flex-col p-4`}>
       <h2 id="events" className="mb-1 font-bold">
         Diễn biến
       </h2>
@@ -17,7 +17,7 @@ export function Events({ states }: { states: TrackState[] }) {
             <button
               type="button"
               onClick={() => select(e.id)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-left"
+              className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-left max-xl:min-h-11"
             >
               <span>
                 <span className="font-mono">{formatClock(e.t_s)}</span> {e.id} {e.text}
