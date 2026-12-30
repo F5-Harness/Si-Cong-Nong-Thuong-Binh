@@ -6,14 +6,14 @@ Pipeline: `channel` (sinh kênh H[k, m]) → `dsp` (SVD, Range-Doppler, CFAR) �
 
 ## Hiện trạng
 
-- **Giao diện React** (`frontend/`) có hai màn chạy được:
-  - **Giám sát:** bản đồ có vùng cấm hình chữ nhật giả lập, mục tiêu, mức cảnh báo; phát lại bản ghi bằng thanh thời gian. Nút "Phát lại" trên thanh điều hướng chưa dùng được.
+- **Giao diện React** (`frontend/`) có hai màn chạy được, mặc định nền sáng; nút trên thanh điều hướng đổi sang nền tối:
+  - **Giám sát:** bản đồ có vùng cấm hình chữ nhật giả lập, mục tiêu, mức cảnh báo; phát lại bản ghi bằng thanh thời gian. Nút "Góc nhìn 3D" nghiêng bản đồ và dựng sân bay Tân Sơn Nhất từ OpenStreetMap; cảnh này chỉ để minh họa, chiều cao nhà phần lớn là ước lượng. Ở góc 3D, nút "Trình diễn" ẩn danh sách mục tiêu, thẻ Diễn biến và khung đề xuất, rồi cho camera tự xoay quanh sân bay.
   - **Tín hiệu:** bản đồ Range-Doppler trước và sau khử nhiễu ở 3 CPI mẫu, kèm phát hiện.
 - **Dữ liệu trên giao diện là dữ liệu mô phỏng tổng hợp (mock)** do `airguard.io.mock` sinh theo [hợp đồng dữ liệu](docs/data-contract.md), kể cả bản đồ Range-Doppler. Bản đồ "Sau SVD" là mock đã bỏ sẵn nền tĩnh, không phải kết quả SVD. Mock không chạy qua `channel` hay `dsp`, nên số trên giao diện không phải kết quả đo của thuật toán.
 - **Mô-đun đã có code thật:**
   - bộ sinh kênh (`channel`);
   - bản đồ Range-Doppler (`dsp.range_doppler`);
-  - ranh giới sân bay và tim hai đường băng Tân Sơn Nhất lấy từ OpenStreetMap (`data/geo/`), giao diện chưa hiển thị tệp này;
+  - ranh giới sân bay và tim hai đường băng Tân Sơn Nhất lấy từ OpenStreetMap (`data/geo/`). Giao diện chưa đọc tệp này; cảnh 3D dùng bản trích riêng `frontend/src/map/tsn-airport.json`, cũng từ OpenStreetMap;
   - hàm đổi tọa độ (`geofence.coordinates`).
 - **Chưa có:**
   - khử nhiễu SVD và phát hiện CFAR (`dsp`, PR #97);
