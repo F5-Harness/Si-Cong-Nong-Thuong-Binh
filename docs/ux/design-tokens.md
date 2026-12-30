@@ -32,7 +32,7 @@ Tương phản chữ phải từ 4.5:1. `frontend/src/tokens.test.ts` kiểm tra
 
 ## Màu vùng trên bản đồ
 
-Tô theo mức mà vùng gây ra: vùng cấm bay dùng màu `warning` (vàng), hành lang cất hạ cánh dùng màu `danger` (đỏ). Bản đồ có chú giải vì hai màu này trùng màu mức cảnh báo.
+Tô theo mức mà vùng gây ra: vùng cấm bay (`kind: no_fly`) dùng màu `warning` (vàng); hành lang cất hạ cánh (`corridor`) và vùng một lớp không có `kind` (như mock, vào vùng là Khẩn) dùng màu `danger` (đỏ). Bản đồ có chú giải vì hai màu này trùng màu mức cảnh báo.
 
 ## Chữ
 

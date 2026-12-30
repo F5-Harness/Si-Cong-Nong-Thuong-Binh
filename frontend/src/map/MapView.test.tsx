@@ -42,3 +42,16 @@ test('chú giải màu chỉ liệt kê loại vùng đang có', () => {
   cleanup()
   expect(text([...run.meta.zones, corridor])).toContain('Hành lang cất hạ cánh')
 })
+
+test('chú giải tô đỏ vùng một lớp, vàng vùng cấm bay', () => {
+  const run = makeFixture(1)
+  const mark = (kind?: 'no_fly') => {
+    const zones = [{ ...run.meta.zones[0], kind }]
+    const legend = render(<MapView run={{ ...run, meta: { ...run.meta, zones } }} />).getByTestId('chú giải')
+    const colors = [...legend.querySelectorAll('[aria-hidden]')].map((e) => e.className)
+    cleanup()
+    return colors
+  }
+  expect(mark(undefined)).toEqual(['text-danger'])
+  expect(mark('no_fly')).toEqual(['text-warning'])
+})

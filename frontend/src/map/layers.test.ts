@@ -158,13 +158,15 @@ test('lúc mới tải, sân bay được vẽ vô hình một lượt để l�
   expect([model.props.visible, model.props.opacity]).toEqual([true, 0])
 })
 
-test('màu vùng theo mức mà vùng gây ra: cấm bay vàng, hành lang đỏ', () => {
+test('màu vùng theo mức mà vùng gây ra: cấm bay vàng, hành lang và vùng một lớp đỏ', () => {
   const zone = run.meta.zones[0]
-  const rgb = (kind: 'no_fly' | 'corridor') =>
+  const rgb = (kind?: 'no_fly' | 'corridor') =>
     (layerProps(states, null, false, 'zones').getLineColor as unknown as (z: typeof zone) => number[])({
       ...zone,
       kind,
     }).slice(0, 3)
   expect(rgb('no_fly')).toEqual([1, 1, 1])
   expect(rgb('corridor')).toEqual([2, 2, 2])
+  // vùng một lớp (mock): vào vùng là Khẩn
+  expect(rgb(undefined)).toEqual([2, 2, 2])
 })

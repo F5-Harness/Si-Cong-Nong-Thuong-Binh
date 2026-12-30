@@ -238,7 +238,16 @@ export function MapView({ run }: { run: Run }) {
         data-testid="chú giải"
         className="absolute top-52 right-8 z-10 flex gap-3 rounded-full border border-line bg-surface/90 px-3 py-0.5 text-xs text-muted"
       >
-        {run.meta.zones.some((z) => z.kind !== 'corridor') && (
+        {/* vùng không có kind là vùng một lớp: vào vùng là Khẩn nên tô đỏ */}
+        {run.meta.zones.some((z) => !z.kind) && (
+          <span>
+            <span aria-hidden="true" className="text-danger">
+              ■
+            </span>{' '}
+            Vùng cấm
+          </span>
+        )}
+        {run.meta.zones.some((z) => z.kind === 'no_fly') && (
           <span>
             <span aria-hidden="true" className="text-warning">
               ■

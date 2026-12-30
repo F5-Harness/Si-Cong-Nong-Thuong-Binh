@@ -38,7 +38,7 @@ export function buildLayers(
 
   // tô theo mức mà vùng gây ra (docs/ux/design-tokens.md): cấm bay → Cảnh báo, hành lang → Khẩn
   const zoneColor = (z: Meta['zones'][number]) =>
-    tokenRgb(z.kind === 'corridor' ? 'danger' : 'warning')
+    tokenRgb(z.kind === 'no_fly' ? 'warning' : 'danger')
   const onTop = { depthCompare: 'always' as const } // dấu và nhãn UAV không bị khối 3D che
 
   const zones = new PolygonLayer<Meta['zones'][number]>({

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { Meta } from '../data/schema'
+import { Meta, SCHEMA_VERSION } from '../data/schema'
 import { airportSolids, corridorShape, runwayDesignators, type Airport } from './airport'
 import data from './tsn-airport.json'
 
@@ -70,7 +70,7 @@ describe('hành lang 3D', () => {
 
 describe('hợp đồng meta.json', () => {
   const meta = {
-    schema_version: 2,
+    schema_version: SCHEMA_VERSION,
     mock: true,
     run_id: 'r',
     scenario_name: 's',
